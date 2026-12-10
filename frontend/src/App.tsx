@@ -6,7 +6,7 @@ import {
   ProtocolSettings,
   type PocketDatum,
   type SettingsDeployment,
-} from "family-guardian-wallet-off-chain";
+} from "kinguard-off-chain";
 import { ADA, demeterProvider, TIERS, type View } from "./lib";
 
 const PER_TX_CAP = 50_000_000;
@@ -144,7 +144,7 @@ export default function App() {
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: 16 }}>
-      <h1 style={{ fontSize: 26, marginBottom: 4 }}>Family Guardian Wallet</h1>
+      <h1 style={{ fontSize: 26, marginBottom: 4 }}>KinGuard</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
         One wallet, four pockets. Kids use crypto safely, grandma is protected from scams, the
         guardian approves the big stuff, and the family agent pays the bills — all within caps.

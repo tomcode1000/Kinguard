@@ -2,11 +2,11 @@
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
-    "family-guardian-wallet-off-chain": "file:../off-chain",
+    "kinguard-off-chain": "file:../off-chain",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
-  "description": "Family Guardian Wallet frontend \u2014 four views (guardian, child, grandma, agent) against Cardano preprod via Demeter",
+  "description": "KinGuard frontend \u2014 four views (guardian, child, grandma, agent) against Cardano preprod via Demeter",
   "devDependencies": {
     "@testing-library/react": "^16.0.0",
     "@types/react": "^19.0.0",
@@ -18,7 +18,7 @@
     "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "^2.0.0"
   },
-  "name": "family-guardian-wallet-frontend",
+  "name": "kinguard-frontend",
   "private": true,
   "scripts": {
     "build": "tsc && vite build",

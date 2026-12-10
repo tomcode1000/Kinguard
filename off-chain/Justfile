@@ -1,7 +1,7 @@
-# Off-chain component (MeshJS + contracts-library, beta) — Family Guardian
-# Wallet: guardian_gate pockets gated by the Settings protocol's pause flag,
+# Off-chain component (MeshJS + contracts-library, beta) — KinGuard:
+# guardian_gate pockets gated by the Settings protocol's pause flag,
 # family vault from ContractsLibrary smart_wallet (see src/vault.ts)
-# Part of family-guardian-wallet
+# Part of kinguard
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
 # range of @contracts-library/meshjs, whose Settings parts src/settings.ts

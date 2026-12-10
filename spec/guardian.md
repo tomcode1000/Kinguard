@@ -1,4 +1,4 @@
-# Family Guardian Wallet protocol
+# KinGuard protocol
 
 Kids will use crypto behind their parents' back. Give them a pocket
 you can see. One wallet, four pockets: child, elderly parent, guardian

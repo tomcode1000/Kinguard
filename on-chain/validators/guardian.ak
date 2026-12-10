@@ -8,7 +8,7 @@ use cardano/transaction.{
 use helpers.{mock_output_reference, with_settings}
 use protocol_settings
 
-// Family Guardian Wallet — pocket spending validator.
+// KinGuard — pocket spending validator.
 //
 // One pocket UTxO per person (child, elderly parent, agent helper). The
 // family vault is a ContractsLibrary `smart_wallet` (see off-chain

@@ -5,7 +5,7 @@ import App, { largeSpendMessage, needsGuardianApproval } from "./App";
 
 // The app imports the off-chain package (MeshJS) and @meshsdk/core.
 // Smoke tests must not need a wallet, a chain, or Demeter: stub both.
-vi.mock("family-guardian-wallet-off-chain", () => ({
+vi.mock("kinguard-off-chain", () => ({
   GuardianContract: class {},
   ProtocolSettings: class {},
 }));
@@ -51,7 +51,7 @@ describe("large-spend gate (pure logic, mirrors on-chain large_spend_threshold =
 describe("four views render", () => {
   it("renders the guardian view first, with connect and all pockets", () => {
     render(<App />);
-    expect(screen.getByText("Family Guardian Wallet")).toBeTruthy();
+    expect(screen.getByText("KinGuard")).toBeTruthy();
     expect(screen.getByText("Connect wallet (Eternl)")).toBeTruthy();
     for (const label of ["guardian", "child", "grandma", "agent"]) {
       expect(screen.getByRole("button", { name: label })).toBeTruthy();

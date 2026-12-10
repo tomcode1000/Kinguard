@@ -1,4 +1,4 @@
-// Family Guardian Wallet - Demeter / Blockfrost provider (preprod)
+// KinGuard - Demeter / Blockfrost provider (preprod)
 // Mesh sends no key header, so the key goes in the host.
 // This is the Authenticated Endpoint URL from the Demeter console:
 // `https://<your-key>.cardano-preprod.blockfrost-m1.dmtr.host/api/v0`

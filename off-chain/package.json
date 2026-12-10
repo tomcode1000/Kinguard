@@ -1,7 +1,7 @@
 {
-  "name": "family-guardian-wallet-off-chain",
+  "name": "kinguard-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain Family Guardian Wallet + contracts-library Settings bindings \u2014 importable as a library",
+  "description": "Off-chain KinGuard + contracts-library Settings bindings \u2014 importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

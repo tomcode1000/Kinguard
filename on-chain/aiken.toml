@@ -1,12 +1,12 @@
-name = "family-guardian-wallet/on-chain"
+name = "kinguard/on-chain"
 version = "0.0.0"
 compiler = "v1.1.24"
 plutus = "v3"
 license = "Apache-2.0"
-description = "On-chain validators for family-guardian-wallet"
+description = "On-chain validators for kinguard"
 
 [repository]
-user = "family-guardian-wallet"
+user = "kinguard"
 project = "on-chain"
 platform = "github"
 

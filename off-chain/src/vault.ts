@@ -42,7 +42,7 @@ import {
 } from "@contracts-library/meshjs";
 
 /**
- * Family Guardian Wallet — vault contract (ContractsLibrary smart_wallet).
+ * KinGuard — vault contract (ContractsLibrary smart_wallet).
  *
  * The vault holds the family savings. It is a library smart_wallet:
  * one-shot mint creates its NFT, the base M-of-N floor is read from a
