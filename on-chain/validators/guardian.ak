@@ -1,14 +1,16 @@
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
+use aiken/interval.{IntervalBound, IntervalBoundType, between}
 use cardano/address
+use cardano/address.{VerificationKey}
 use cardano/assets.{AssetName, PolicyId, from_lovelace, lovelace_of}
 use cardano/transaction.{
-  InlineDatum, Input, Output, OutputReference, Transaction, placeholder,
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
 use helpers.{mock_output_reference, with_settings}
 use protocol_settings
 
-// KinGuard — pocket spending validator.
+// KinGuard — pocket spending validator, v2.
 //
 // One pocket UTxO per person (child, elderly parent, agent helper). The
 // family vault is a ContractsLibrary `smart_wallet` (see off-chain
@@ -20,11 +22,35 @@ use protocol_settings
 // Caps (lovelace): per-tx cap and daily cap live in the datum so the
 // guardian can set a different cap per pocket. Defaults in the off-chain
 // code are 50 ADA per tx and 200 ADA per day. A spend over 20 ADA is
-// "large" inside a pocket and needs the guardian to co-sign as well.
+// "large" inside a pocket and needs the guardian to co-sign — or a
+// 2-of-3 family vote (see below).
 // The global freeze is the contracts-library Settings protocol:
 // `pause_protocol = True` freezes every pocket at once (guardian changes
 // it with an apply delay, so caps cannot be raised instantly).
-// A per-pocket freeze is the datum's `frozen` flag, set by the guardian.
+// A per-pocket freeze is the datum's `frozen` flag, set by the guardian
+// — or by the pocket's owner themselves, with one tap (panic freeze);
+// only the guardian can unfreeze.
+//
+// Day 4 features (all enforced here, on chain):
+// 1. Panic freeze — the owner freezes their own pocket; guardian unfreezes.
+// 2. Scam shield — a payout to an address outside the pocket's allowlist
+//    needs the guardian's live signature. An address the guardian adds
+//    (AllowRecipient) is pending until `shield_delay_ms` has passed, then
+//    it spends normally. A stranger can never be paid on first contact
+//    without the guardian signing.
+// 3. Curfew — child pockets (tier 0) spend 07:00–21:00 UTC, agent pockets
+//    (tier 2) spend Monday–Friday UTC, read from the transaction validity
+//    range against `system_start_ms`. Elderly pockets (tier 1) have no
+//    curfew: grandma must be able to pay for medicine at night.
+// 4. Growing caps — every small spend (<= 20 ADA) earns one clean spend.
+//    After 10 clean spends the guardian may request a cap raise; applying
+//    it needs `cap_raise_delay_ms` to pass, the new cap is at most
+//    100 ADA, and the clean-spend count resets to 0.
+// 5. Family vote — a large spend is authorised by the guardian's signature
+//    OR by any 2 of the 3 family members in the datum's `family` list.
+//    (The vault's own config stays 1-of-1 in the demo; see README.)
+// Inheritance (heir + inactivity claim + veto) lives in the vault-config
+// Settings flow off-chain; see docs/runs/2026-12-10-preprod.md Day 4.
 
 /// Tier of the pocket owner: 0 = child, 1 = elderly parent, 2 = agent helper.
 pub type PocketDatum {
@@ -35,6 +61,22 @@ pub type PocketDatum {
   daily_cap: Int,
   spent_today: Int,
   frozen: Bool,
+  /// Small spends (<= 20 ADA) completed. Earns a cap raise at 10.
+  clean_spends: Int,
+  /// Recipient payment key hashes that may be paid without extra approval.
+  allowlist: List<VerificationKeyHash>,
+  /// The 3 family members who may approve large spends 2-of-3.
+  family: List<VerificationKeyHash>,
+  /// Address the guardian added, unlocking after `shield_delay_ms`.
+  pending: Option<PendingRecipient>,
+  /// When the guardian requested a cap raise (None = no request open).
+  cap_raise_requested_at: Option<Int>,
+}
+
+/// An address the guardian added to the pocket, with the time it was added.
+pub type PendingRecipient {
+  hash: VerificationKeyHash,
+  added_at: Int,
 }
 
 pub type Action {
@@ -42,15 +84,64 @@ pub type Action {
   Freeze
   Unfreeze
   Refill
+  PanicFreeze
+  AllowRecipient(VerificationKeyHash)
+  RequestCapRaise
+  ApplyCapRaise(Int)
 }
 
-/// Spends over this amount (lovelace) inside a pocket need guardian co-sign.
+/// Spends over this amount (lovelace) inside a pocket need guardian co-sign
+/// (or a 2-of-3 family vote).
 pub const large_spend_threshold: Int = 20_000_000
+
+/// Hard maximum for a raised per-tx cap (lovelace).
+pub const max_per_tx_cap: Int = 100_000_000
+
+/// Clean small spends that earn a cap raise.
+pub const clean_spends_for_raise: Int = 10
+
+pub const curfew_start_hour: Int = 7
+pub const curfew_end_hour: Int = 21
+pub const ms_per_day: Int = 86_400_000
+pub const ms_per_hour: Int = 3_600_000
+
+fn bound_slot(bound: IntervalBound) -> Option<Int> {
+  when bound.bound_type is {
+    IntervalBoundType.Finite(slot) -> Some(slot)
+    _ -> None
+  }
+}
+
+/// POSIX ms of the transaction, from the validity range's lower bound
+/// (falling back to the upper bound). A spend with no finite bound has no
+/// trustworthy time, so it fails: every spend must carry a validity range.
+fn tx_time_ms(tx: Transaction, system_start_ms: Int) -> Option<Int> {
+  let lower = bound_slot(tx.validity_range.lower_bound)
+  let upper = bound_slot(tx.validity_range.upper_bound)
+  when lower is {
+    Some(slot) -> Some(system_start_ms + slot * 1000)
+    None ->
+      when upper is {
+        Some(slot) -> Some(system_start_ms + slot * 1000)
+        None -> None
+      }
+  }
+}
+
+fn payout_key_hash(payout: Output) -> Option<VerificationKeyHash> {
+  when payout.address.payment_credential is {
+    VerificationKey(vkh) -> Some(vkh)
+    _ -> None
+  }
+}
 
 validator guardian_gate(
   settings_policy: PolicyId,
   settings_token_name: AssetName,
   max_fee: Int,
+  system_start_ms: Int,
+  shield_delay_ms: Int,
+  cap_raise_delay_ms: Int,
 ) {
   spend(
     datum: Option<PocketDatum>,
@@ -75,15 +166,67 @@ validator guardian_gate(
         let settings =
           protocol_settings.read(tx, settings_policy, settings_token_name)
         let spent = input_lovelace - cont_lovelace
+        // The payout is the non-pocket output carrying exactly what left.
+        expect Some(payout) =
+          list.find(
+            tx.outputs,
+            fn(output) {
+              output.address != own_input.output.address
+                && lovelace_of(output.value) == spent
+            },
+          )
+        let payout_hash = payout_key_hash(payout)
+        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        let hour = now_ms % ms_per_day / ms_per_hour
+        // 1970-01-01 was a Thursday; weekday 0 = Sunday .. 6 = Saturday.
+        let weekday = (now_ms / ms_per_day + 4) % 7
+        let curfew_ok =
+          when pocket.tier is {
+            0 -> hour >= curfew_start_hour && hour < curfew_end_hour
+            1 -> True
+            _ -> weekday >= 1 && weekday <= 5
+          }
+        // Scam shield: allowlisted, or pending and its delay has passed.
+        // Anything else needs the guardian's live signature (see below).
+        let shield_ok =
+          when payout_hash is {
+            Some(h) ->
+              list.has(pocket.allowlist, h)
+                || when pocket.pending is {
+                  Some(p) -> p.hash == h && now_ms >= p.added_at + shield_delay_ms
+                  None -> False
+                }
+            None -> False
+          }
+        let guardian_signs = list.has(tx.extra_signatories, pocket.guardian)
+        let family_votes =
+          list.foldl(
+            tx.extra_signatories,
+            0,
+            fn(signer, count) {
+              if list.has(pocket.family, signer) { count + 1 } else { count }
+            },
+          )
+        let large = spent > large_spend_threshold
         let authorised =
-          if spent > large_spend_threshold {
-            list.has(tx.extra_signatories, pocket.guardian)
+          if large {
+            guardian_signs || family_votes >= 2
           } else {
             list.has(tx.extra_signatories, pocket.owner)
+          }
+        // A stranger payment always needs the guardian's live signature too.
+        let shield_gate = shield_ok || guardian_signs
+        let new_clean_spends =
+          if spent <= large_spend_threshold {
+            pocket.clean_spends + 1
+          } else {
+            pocket.clean_spends
           }
         and {
           !settings.pause_protocol,
           !pocket.frozen,
+          curfew_ok,
+          shield_gate,
           spent > 0,
           cont_lovelace >= 0,
           spent <= pocket.per_tx_cap,
@@ -95,6 +238,7 @@ validator guardian_gate(
             == PocketDatum {
               ..pocket,
               spent_today: pocket.spent_today + spent,
+              clean_spends: new_clean_spends,
             },
         }
       }
@@ -119,6 +263,55 @@ validator guardian_gate(
           new_datum == pocket,
         }
       }
+      PanicFreeze -> {
+        // The owner freezes their own pocket with one tap. Only the
+        // guardian can unfreeze (Unfreeze branch above).
+        and {
+          list.has(tx.extra_signatories, pocket.owner),
+          cont_lovelace == input_lovelace,
+          new_datum == PocketDatum { ..pocket, frozen: True },
+        }
+      }
+      AllowRecipient(hash) -> {
+        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        and {
+          list.has(tx.extra_signatories, pocket.guardian),
+          cont_lovelace == input_lovelace,
+          new_datum == PocketDatum {
+            ..pocket,
+            pending: Some(PendingRecipient { hash, added_at: now_ms }),
+          },
+        }
+      }
+      RequestCapRaise -> {
+        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        and {
+          list.has(tx.extra_signatories, pocket.guardian),
+          pocket.clean_spends >= clean_spends_for_raise,
+          cont_lovelace == input_lovelace,
+          new_datum == PocketDatum {
+            ..pocket,
+            cap_raise_requested_at: Some(now_ms),
+          },
+        }
+      }
+      ApplyCapRaise(new_cap) -> {
+        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        expect Some(requested_at) = pocket.cap_raise_requested_at
+        and {
+          list.has(tx.extra_signatories, pocket.guardian),
+          now_ms >= requested_at + cap_raise_delay_ms,
+          new_cap > pocket.per_tx_cap,
+          new_cap <= max_per_tx_cap,
+          cont_lovelace == input_lovelace,
+          new_datum == PocketDatum {
+            ..pocket,
+            per_tx_cap: new_cap,
+            cap_raise_requested_at: None,
+            clean_spends: 0,
+          },
+        }
+      }
     }
   }
 
@@ -135,6 +328,33 @@ const test_owner: VerificationKeyHash =
 const test_guardian: VerificationKeyHash =
   #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
+const test_member2: VerificationKeyHash =
+  #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+const test_member3: VerificationKeyHash =
+  #"dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+
+const test_stranger: VerificationKeyHash =
+  #"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+
+/// Preprod genesis: system start 2022-06-01 00:00:00 UTC, 1 s slots.
+const test_system_start: Int = 1_654_041_600_000
+const test_shield_delay: Int = 86_400_000
+const test_cap_raise_delay: Int = 86_400_000
+
+/// Thursday 2026-12-10 19:00 UTC — inside the child curfew, a weekday.
+const test_slot: Int = 142_887_600
+/// Same day 23:00 UTC — outside the child curfew.
+const test_slot_night: Int = 142_902_000
+/// Same day 07:00 UTC — curfew start (inclusive).
+const test_slot_morning: Int = 142_844_400
+/// Same day 21:00 UTC — curfew end (exclusive).
+const test_slot_evening: Int = 142_894_800
+/// Friday 2026-12-11 10:00 UTC — a weekday morning.
+const test_slot_friday: Int = 142_941_600
+/// Saturday 2026-12-12 19:00 UTC — a weekend evening.
+const test_slot_saturday: Int = 143_060_400
+
 const test_pocket = PocketDatum {
   owner: test_owner,
   guardian: test_guardian,
@@ -143,13 +363,27 @@ const test_pocket = PocketDatum {
   daily_cap: 200_000_000,
   spent_today: 0,
   frozen: False,
+  clean_spends: 0,
+  allowlist: [test_owner, test_guardian],
+  family: [test_guardian, test_member2, test_member3],
+  pending: None,
+  cap_raise_requested_at: None,
+}
+
+/// The pocket's address in tests: a script address, like the real
+/// guardian_gate address on chain (never a key address, so it cannot be
+/// confused with a payout output).
+fn pocket_address() -> address.Address {
+  address.from_script(
+    #"22222222222222222222222222222222222222222222222222222222",
+  )
 }
 
 fn pocket_input(value: Int) -> Input {
   Input {
     output_reference: mock_output_reference(0),
     output: Output {
-      address: address.from_verification_key(test_owner),
+      address: pocket_address(),
       value: from_lovelace(value),
       datum: InlineDatum(test_pocket),
       reference_script: None,
@@ -157,18 +391,44 @@ fn pocket_input(value: Int) -> Input {
   }
 }
 
+fn payout_output(vkh: VerificationKeyHash, value: Int) -> Output {
+  Output {
+    address: address.from_verification_key(vkh),
+    value: from_lovelace(value),
+    datum: NoDatum,
+    reference_script: None,
+  }
+}
+
+fn with_slot(tx: Transaction, slot: Int) -> Transaction {
+  Transaction { ..tx, validity_range: between(slot, slot + 600) }
+}
+
+/// A spend-shaped tx: input 100 ADA, payout to `payout_vkh`, continuation
+/// back to the pocket, validity Thursday 2026-12-10 19:00 UTC.
 fn pocket_tx(
   cont_value: Int,
   cont_datum: PocketDatum,
   signers: List<VerificationKeyHash>,
   fee: Int,
 ) -> Transaction {
+  pocket_tx_to(cont_value, cont_datum, signers, fee, test_owner)
+}
+
+fn pocket_tx_to(
+  cont_value: Int,
+  cont_datum: PocketDatum,
+  signers: List<VerificationKeyHash>,
+  fee: Int,
+  payout_vkh: VerificationKeyHash,
+) -> Transaction {
   Transaction {
     ..placeholder,
     inputs: [pocket_input(100_000_000)],
     outputs: [
+      payout_output(payout_vkh, 100_000_000 - cont_value),
       Output {
-        address: address.from_verification_key(test_owner),
+        address: pocket_address(),
         value: from_lovelace(cont_value),
         datum: InlineDatum(cont_datum),
         reference_script: None,
@@ -176,6 +436,7 @@ fn pocket_tx(
     ],
     extra_signatories: signers,
     fee,
+    validity_range: between(test_slot, test_slot + 600),
   }
 }
 
@@ -184,6 +445,9 @@ fn run_spend(tx: Transaction) -> Bool {
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(test_pocket),
     Spend,
     mock_output_reference(0),
@@ -196,6 +460,9 @@ fn run_action(action: Action, tx: Transaction) -> Bool {
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(test_pocket),
     action,
     mock_output_reference(0),
@@ -207,7 +474,7 @@ test success_child_spends_10_ada() {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     )
@@ -222,21 +489,28 @@ test success_agent_spends_10_ada() {
       ..placeholder,
       inputs: [pocket_input(100_000_000)],
       outputs: [
+        payout_output(test_owner, 10_000_000),
         Output {
-          address: address.from_verification_key(test_owner),
+          address: pocket_address(),
           value: from_lovelace(90_000_000),
-          datum: InlineDatum(PocketDatum { ..pocket, spent_today: 10_000_000 }),
+          datum: InlineDatum(
+            PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+          ),
           reference_script: None,
         },
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
+      validity_range: between(test_slot, test_slot + 600),
     }
       |> with_settings(False)
   guardian_gate.spend(
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(pocket),
     Spend,
     mock_output_reference(0),
@@ -246,6 +520,7 @@ test success_agent_spends_10_ada() {
 
 test success_large_spend_with_guardian_cosign() {
   // 30 ADA is over the 20 ADA large-spend threshold, so the guardian signs.
+  // A large spend does not earn a clean spend.
   let tx =
     pocket_tx(
       70_000_000,
@@ -264,8 +539,9 @@ test fail_agent_spends_500_ada_over_cap() fail {
       ..placeholder,
       inputs: [pocket_input(600_000_000)],
       outputs: [
+        payout_output(test_owner, 500_000_000),
         Output {
-          address: address.from_verification_key(test_owner),
+          address: pocket_address(),
           value: from_lovelace(100_000_000),
           datum: InlineDatum(
             PocketDatum { ..test_pocket, spent_today: 500_000_000 },
@@ -275,6 +551,7 @@ test fail_agent_spends_500_ada_over_cap() fail {
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
+      validity_range: between(test_slot, test_slot + 600),
     }
       |> with_settings(False)
   run_spend(tx)
@@ -288,8 +565,9 @@ test fail_spend_over_daily_cap() fail {
       ..placeholder,
       inputs: [pocket_input(100_000_000)],
       outputs: [
+        payout_output(test_owner, 20_000_000),
         Output {
-          address: address.from_verification_key(test_owner),
+          address: pocket_address(),
           value: from_lovelace(80_000_000),
           datum: InlineDatum(
             PocketDatum { ..pocket, spent_today: 210_000_000 },
@@ -299,12 +577,16 @@ test fail_spend_over_daily_cap() fail {
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
+      validity_range: between(test_slot, test_slot + 600),
     }
       |> with_settings(False)
   guardian_gate.spend(
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(pocket),
     Spend,
     mock_output_reference(0),
@@ -313,7 +595,7 @@ test fail_spend_over_daily_cap() fail {
 }
 
 test fail_large_spend_without_guardian_cosign() fail {
-  // 30 ADA without the guardian's signature.
+  // 30 ADA without the guardian's signature (and without a family vote).
   let tx =
     pocket_tx(
       70_000_000,
@@ -330,7 +612,7 @@ test fail_spend_with_100_ada_fee_over_fee_cap() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       100_000_000,
     )
@@ -342,7 +624,7 @@ test fail_spend_when_globally_paused() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     )
@@ -357,23 +639,28 @@ test fail_spend_when_pocket_frozen() fail {
       ..placeholder,
       inputs: [pocket_input(100_000_000)],
       outputs: [
+        payout_output(test_owner, 10_000_000),
         Output {
-          address: address.from_verification_key(test_owner),
+          address: pocket_address(),
           value: from_lovelace(90_000_000),
           datum: InlineDatum(
-            PocketDatum { ..pocket, spent_today: 10_000_000 },
+            PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
           ),
           reference_script: None,
         },
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
+      validity_range: between(test_slot, test_slot + 600),
     }
       |> with_settings(False)
   guardian_gate.spend(
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(pocket),
     Spend,
     mock_output_reference(0),
@@ -385,7 +672,7 @@ test fail_spend_without_settings_reference() fail {
   run_spend(
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     ),
@@ -430,7 +717,7 @@ fn pocket_input_with(pocket: PocketDatum, value: Int) -> Input {
   Input {
     output_reference: mock_output_reference(0),
     output: Output {
-      address: address.from_verification_key(test_owner),
+      address: pocket_address(),
       value: from_lovelace(value),
       datum: InlineDatum(pocket),
       reference_script: None,
@@ -446,12 +733,25 @@ fn spend_tx(
   signers: List<VerificationKeyHash>,
   fee: Int,
 ) -> Transaction {
+  spend_tx_to(input_value, pocket, cont_value, cont_datum, signers, fee, test_owner)
+}
+
+fn spend_tx_to(
+  input_value: Int,
+  pocket: PocketDatum,
+  cont_value: Int,
+  cont_datum: PocketDatum,
+  signers: List<VerificationKeyHash>,
+  fee: Int,
+  payout_vkh: VerificationKeyHash,
+) -> Transaction {
   Transaction {
     ..placeholder,
     inputs: [pocket_input_with(pocket, input_value)],
     outputs: [
+      payout_output(payout_vkh, input_value - cont_value),
       Output {
-        address: address.from_verification_key(test_owner),
+        address: pocket_address(),
         value: from_lovelace(cont_value),
         datum: InlineDatum(cont_datum),
         reference_script: None,
@@ -459,6 +759,7 @@ fn spend_tx(
     ],
     extra_signatories: signers,
     fee,
+    validity_range: between(test_slot, test_slot + 600),
   }
 }
 
@@ -467,6 +768,9 @@ fn run_spend_with(pocket: PocketDatum, tx: Transaction) -> Bool {
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(pocket),
     Spend,
     mock_output_reference(0),
@@ -479,6 +783,9 @@ fn run_action_with(pocket: PocketDatum, action: Action, tx: Transaction) -> Bool
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
+    test_system_start,
+    test_shield_delay,
+    test_cap_raise_delay,
     Some(pocket),
     action,
     mock_output_reference(0),
@@ -548,7 +855,7 @@ test success_spend_with_fee_exactly_2_ada() {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       2_000_000,
     )
@@ -560,7 +867,7 @@ test fail_spend_with_fee_2_ada_plus_1_lovelace() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       2_000_001,
     )
@@ -620,7 +927,7 @@ test fail_small_spend_signed_only_by_guardian() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_guardian],
       1_000_000,
     )
@@ -632,7 +939,7 @@ test fail_small_spend_signed_by_nobody() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 10_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
       [],
       1_000_000,
     )
@@ -659,7 +966,7 @@ test success_spend_exactly_20_ada_owner_only() {
   let tx =
     pocket_tx(
       80_000_000,
-      PocketDatum { ..test_pocket, spent_today: 20_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 20_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     )
@@ -687,7 +994,7 @@ test success_elder_spends_10_ada() {
       100_000_000,
       pocket,
       90_000_000,
-      PocketDatum { ..pocket, spent_today: 10_000_000 },
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     )
@@ -704,7 +1011,7 @@ test success_agent_tier_spend_preserves_tier() {
       100_000_000,
       pocket,
       90_000_000,
-      PocketDatum { ..pocket, spent_today: 10_000_000 },
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     )
@@ -717,7 +1024,12 @@ test fail_spend_continuation_changes_tier() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, tier: 2, spent_today: 10_000_000 },
+      PocketDatum {
+        ..test_pocket,
+        tier: 2,
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
       [test_owner],
       1_000_000,
     )
@@ -731,7 +1043,7 @@ test fail_spend_continuation_with_wrong_spent_today() fail {
   let tx =
     pocket_tx(
       90_000_000,
-      PocketDatum { ..test_pocket, spent_today: 5_000_000 },
+      PocketDatum { ..test_pocket, spent_today: 5_000_000, clean_spends: 1 },
       [test_owner],
       1_000_000,
     )
@@ -865,6 +1177,7 @@ test fail_spend_continuation_changes_per_tx_cap() fail {
         ..test_pocket,
         per_tx_cap: 60_000_000,
         spent_today: 10_000_000,
+        clean_spends: 1,
       },
       [test_owner],
       1_000_000,
@@ -893,6 +1206,508 @@ test fail_spend_continuation_at_different_address() fail {
       extra_signatories: [test_owner],
       fee: 1_000_000,
     }
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+// ------------------------- DAY 4 FEATURE TESTS -------------------------
+
+// --- 1. Panic freeze: the owner freezes their own pocket. ---
+test success_owner_panic_freezes_pocket() {
+  let tx =
+    pocket_tx(
+      100_000_000,
+      PocketDatum { ..test_pocket, frozen: True },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action(PanicFreeze, tx)
+}
+
+test fail_guardian_cannot_panic_freeze() fail {
+  // Panic freeze is the owner's tap, not the guardian's: the guardian
+  // signing alone must not freeze a pocket through this redeemer.
+  let tx =
+    pocket_tx(
+      100_000_000,
+      PocketDatum { ..test_pocket, frozen: True },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action(PanicFreeze, tx)
+}
+
+test success_guardian_unfreezes_after_panic_freeze() {
+  // After a panic freeze, only the guardian can unfreeze.
+  let pocket = PocketDatum { ..test_pocket, frozen: True }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum { ..pocket, frozen: False },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action_with(pocket, Unfreeze, tx)
+}
+
+test fail_panic_freeze_with_changed_value() fail {
+  // A panic freeze may not take value out of the pocket.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, frozen: True },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action(PanicFreeze, tx)
+}
+
+// --- 2. Scam shield: allowlist, stranger, pending recipient. ---
+test fail_spend_to_stranger_without_guardian() fail {
+  // A payout to an address outside the allowlist, signed by the owner
+  // alone, is refused — the scammer's first payment is the trap.
+  let tx =
+    pocket_tx_to(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+      test_stranger,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test success_spend_to_stranger_with_guardian_cosign() {
+  // The same stranger payment, co-signed live by the guardian, goes
+  // through: the guardian can approve a new recipient on the spot.
+  let tx =
+    pocket_tx_to(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner, test_guardian],
+      1_000_000,
+      test_stranger,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_to_pending_recipient_before_delay() fail {
+  // The guardian added the stranger at 19:00 Thursday; the spend is at
+  // the same time, 24h before the address unlocks.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      pending: Some(PendingRecipient {
+        hash: test_stranger,
+        added_at: 1_796_929_200_000,
+      }),
+    }
+  let tx =
+    spend_tx_to(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+      test_stranger,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_spend_to_pending_recipient_after_delay() {
+  // Same pending recipient, but the spend is Friday 19:00 — exactly 24h
+  // after it was added, so the address has unlocked.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      pending: Some(PendingRecipient {
+        hash: test_stranger,
+        added_at: 1_796_929_200_000,
+      }),
+    }
+  let tx =
+    spend_tx_to(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+      test_stranger,
+    )
+      |> with_slot(142_974_000)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_guardian_adds_recipient() {
+  // AllowRecipient: guardian-only, records the address and the time.
+  let tx =
+    pocket_tx(
+      100_000_000,
+      PocketDatum {
+        ..test_pocket,
+        pending: Some(PendingRecipient {
+          hash: test_stranger,
+          added_at: 1_796_929_200_000,
+        }),
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action(AllowRecipient(test_stranger), tx)
+}
+
+test fail_owner_cannot_add_recipient() fail {
+  // Only the guardian may add a recipient to the pocket.
+  let tx =
+    pocket_tx(
+      100_000_000,
+      PocketDatum {
+        ..test_pocket,
+        pending: Some(PendingRecipient {
+          hash: test_stranger,
+          added_at: 1_796_929_200_000,
+        }),
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action(AllowRecipient(test_stranger), tx)
+}
+
+// --- 3. Curfew: child hours, agent weekdays, elder exempt. ---
+test fail_child_spend_at_23_00() fail {
+  // Child pocket, Thursday 23:00 UTC — past the 21:00 curfew.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_slot(test_slot_night)
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test success_child_spend_at_07_00() {
+  // Child pocket, Thursday 07:00 UTC — curfew start, inclusive.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_slot(test_slot_morning)
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_child_spend_at_21_00() fail {
+  // Child pocket, Thursday 21:00 UTC — curfew end, exclusive.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_slot(test_slot_evening)
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_agent_spend_on_saturday() fail {
+  // Agent pocket, Saturday 19:00 UTC — agents work weekdays only.
+  let pocket = PocketDatum { ..test_pocket, tier: 2 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_slot(test_slot_saturday)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_agent_spend_on_friday() {
+  // Agent pocket, Friday 10:00 UTC — a weekday, inside hours.
+  let pocket = PocketDatum { ..test_pocket, tier: 2 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_slot(test_slot_friday)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_elder_spend_at_23_00() {
+  // Elderly pocket, Thursday 23:00 UTC — no curfew for grandma.
+  let pocket = PocketDatum { ..test_pocket, tier: 1 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_slot(test_slot_night)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test fail_spend_without_validity_range() fail {
+  // No finite validity bound, so the validator has no trustworthy time
+  // for the curfew check and refuses the spend.
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [pocket_input(100_000_000)],
+      outputs: [
+        payout_output(test_owner, 10_000_000),
+        Output {
+          address: pocket_address(),
+          value: from_lovelace(90_000_000),
+          datum: InlineDatum(
+            PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+          ),
+          reference_script: None,
+        },
+      ],
+      extra_signatories: [test_owner],
+      fee: 1_000_000,
+    }
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+// --- 4. Growing caps: clean spends, request, apply. ---
+test success_small_spend_earns_clean_spend() {
+  // A 10 ADA spend advances clean_spends 9 -> 10: the child has earned
+  // the right to ask for a higher cap.
+  let pocket = PocketDatum { ..test_pocket, clean_spends: 9 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 10 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_large_spend_earns_no_clean_spend() {
+  // A 30 ADA spend does not earn a clean spend.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000, clean_spends: 0 },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_cap_raise_request_with_9_clean_spends() fail {
+  // 9 clean spends are not enough; 10 are needed.
+  let pocket = PocketDatum { ..test_pocket, clean_spends: 9 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum { ..pocket, cap_raise_requested_at: Some(1_796_929_200_000) },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action_with(pocket, RequestCapRaise, tx)
+}
+
+test success_cap_raise_request_with_10_clean_spends() {
+  let pocket = PocketDatum { ..test_pocket, clean_spends: 10 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum { ..pocket, cap_raise_requested_at: Some(1_796_929_200_000) },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action_with(pocket, RequestCapRaise, tx)
+}
+
+test fail_cap_raise_apply_before_delay() fail {
+  // Requested Thursday 19:00, applied at the same time — the delay
+  // (24h in the test parameters) has not passed.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        per_tx_cap: 60_000_000,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(60_000_000), tx)
+}
+
+test success_cap_raise_apply_after_delay() {
+  // Requested Thursday 19:00, applied Friday 19:00 — exactly 24h later.
+  // New cap 60 ADA, request cleared, clean spends reset to 0.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        per_tx_cap: 60_000_000,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_slot(142_974_000)
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(60_000_000), tx)
+}
+
+test fail_cap_raise_apply_over_100_ada() fail {
+  // A raise to 101 ADA breaks the 100 ADA hard maximum.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        per_tx_cap: 101_000_000,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_slot(142_974_000)
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(101_000_000), tx)
+}
+
+test fail_cap_raise_apply_without_request() fail {
+  // No cap-raise request is open, so there is nothing to apply.
+  let tx =
+    pocket_tx(
+      100_000_000,
+      PocketDatum {
+        ..test_pocket,
+        per_tx_cap: 60_000_000,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_slot(142_974_000)
+      |> with_settings(False)
+  run_action(ApplyCapRaise(60_000_000), tx)
+}
+
+// --- 5. Family vote: 2-of-3 approves a large spend. ---
+test success_large_spend_with_family_vote() {
+  // 30 ADA, signed by two family members (not the guardian): the vote
+  // approves the spend.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_member2, test_member3],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_large_spend_with_one_family_vote() fail {
+  // 30 ADA, signed by one family member only: one vote is not a quorum.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_member2],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_large_spend_with_family_vote_to_stranger() fail {
+  // Two family votes approve the amount — but the payout is a stranger,
+  // and the scam shield still needs the guardian's live signature.
+  let tx =
+    pocket_tx_to(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_member2, test_member3],
+      1_000_000,
+      test_stranger,
+    )
       |> with_settings(False)
   run_spend(tx)
 }

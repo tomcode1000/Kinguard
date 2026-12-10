@@ -50,8 +50,18 @@ describe.runIf(devnet)("Guardian pocket on devnet", () => {
     const keyHash = deserializeAddress(address).pubKeyHash;
 
     // Child pocket: 100 ADA locked, owner = guardian wallet (solo demo).
+    // Allowlist seeded with the owner/guardian key hash, so the spend
+    // below (to the wallet itself) is a normal allowlisted spend.
     const created = await contract.createPocket(
-      { owner: keyHash, guardian: keyHash, tier: 0, perTxCap: 50_000_000, dailyCap: 200_000_000 },
+      {
+        owner: keyHash,
+        guardian: keyHash,
+        tier: 0,
+        perTxCap: 50_000_000,
+        dailyCap: 200_000_000,
+        allowlist: [keyHash],
+        family: [keyHash],
+      },
       100_000_000n,
     );
     await created.sign();

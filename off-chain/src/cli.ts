@@ -187,12 +187,17 @@ async function pocketCreate(tierRaw: string, ownerKeyHash: string, lovelaceRaw: 
   if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
 
   const guardianKeyHash = deserializeAddress(address).pubKeyHash;
-  const datum: Omit<PocketDatum, "spentToday" | "frozen"> = {
+  const datum: Omit<
+    PocketDatum,
+    "spentToday" | "frozen" | "cleanSpends" | "pending" | "capRaiseRequestedAt"
+  > = {
     owner: ownerKeyHash,
     guardian: guardianKeyHash,
     tier: parseTier(tierRaw),
     perTxCap: 50_000_000,
     dailyCap: 200_000_000,
+    allowlist: [ownerKeyHash, guardianKeyHash],
+    family: [guardianKeyHash],
   };
   const built = await contract.createPocket(datum, BigInt(lovelaceRaw));
   await built.sign();
@@ -230,18 +235,44 @@ async function pocketSpend(txHash: string, payoutAddress: string, lovelaceRaw: s
   console.log(`  tx: ${hash}`);
 }
 
-async function pocketAdmin(action: "freeze" | "unfreeze" | "refill", txHash: string, lovelaceRaw?: string): Promise<void> {
+async function pocketAdmin(action: "freeze" | "unfreeze" | "refill" | "panic-freeze", txHash: string, lovelaceRaw?: string): Promise<void> {
   const { contract, provider, wallet } = await connect();
   const utxo = await findPocketUtxo(contract, txHash);
   let built;
   if (action === "freeze") built = await contract.freezePocket(utxo);
   else if (action === "unfreeze") built = await contract.unfreezePocket(utxo);
+  else if (action === "panic-freeze") built = await contract.panicFreezePocket(utxo);
   else built = await contract.refillPocket(utxo, BigInt(lovelaceRaw ?? ""));
   await built.sign();
   await built.submit();
   const hash = built.txHash;
   await waitForTx(provider, hash, await wallet.getChangeAddress());
   console.log(`Pocket ${action}: ${hash}`);
+}
+
+async function pocketAllow(txHash: string, recipientHash: string): Promise<void> {
+  const { contract, provider, wallet } = await connect();
+  const utxo = await findPocketUtxo(contract, txHash);
+  const built = await contract.allowRecipientPocket(utxo, recipientHash);
+  await built.sign();
+  await built.submit();
+  const hash = built.txHash;
+  await waitForTx(provider, hash, await wallet.getChangeAddress());
+  console.log(`Pocket allow-recipient ${recipientHash}: ${hash}`);
+}
+
+async function pocketCap(action: "request" | "apply", txHash: string, capRaw?: string): Promise<void> {
+  const { contract, provider, wallet } = await connect();
+  const utxo = await findPocketUtxo(contract, txHash);
+  const built =
+    action === "request"
+      ? await contract.requestCapRaisePocket(utxo)
+      : await contract.applyCapRaisePocket(utxo, Number(capRaw));
+  await built.sign();
+  await built.submit();
+  const hash = built.txHash;
+  await waitForTx(provider, hash, await wallet.getChangeAddress());
+  console.log(`Pocket cap-${action}: ${hash}`);
 }
 
 async function main(): Promise<void> {
@@ -282,6 +313,10 @@ async function main(): Promise<void> {
       if (args.length < 1) throw new Error("usage: pocket-freeze <pocketTxHash>");
       await pocketAdmin("freeze", args[0]!);
       break;
+    case "pocket-panic-freeze":
+      if (args.length < 1) throw new Error("usage: pocket-panic-freeze <pocketTxHash>");
+      await pocketAdmin("panic-freeze", args[0]!);
+      break;
     case "pocket-unfreeze":
       if (args.length < 1) throw new Error("usage: pocket-unfreeze <pocketTxHash>");
       await pocketAdmin("unfreeze", args[0]!);
@@ -290,10 +325,22 @@ async function main(): Promise<void> {
       if (args.length < 2) throw new Error("usage: pocket-refill <pocketTxHash> <lovelace>");
       await pocketAdmin("refill", args[0]!, args[1]!);
       break;
+    case "pocket-allow":
+      if (args.length < 2) throw new Error("usage: pocket-allow <pocketTxHash> <recipientKeyHash>");
+      await pocketAllow(args[0]!, args[1]!);
+      break;
+    case "pocket-cap-request":
+      if (args.length < 1) throw new Error("usage: pocket-cap-request <pocketTxHash>");
+      await pocketCap("request", args[0]!);
+      break;
+    case "pocket-cap-apply":
+      if (args.length < 2) throw new Error("usage: pocket-cap-apply <pocketTxHash> <newCapLovelace>");
+      await pocketCap("apply", args[0]!, args[1]!);
+      break;
     default:
       throw new Error(
         `Unknown command "${command}". ` +
-          "Use: status | settings-init | pause | unpause | pocket-create | pocket-spend | pocket-freeze | pocket-unfreeze | pocket-refill",
+          "Use: status | settings-init | pause | unpause | pocket-create | pocket-spend | pocket-freeze | pocket-panic-freeze | pocket-unfreeze | pocket-refill | pocket-allow | pocket-cap-request | pocket-cap-apply",
       );
   }
 }
