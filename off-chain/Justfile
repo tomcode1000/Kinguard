@@ -1,5 +1,6 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
-# the Settings protocol's pause flag
+# Off-chain component (MeshJS + contracts-library, beta) — Family Guardian
+# Wallet: guardian_gate pockets gated by the Settings protocol's pause flag,
+# family vault from ContractsLibrary smart_wallet (see src/vault.ts)
 # Part of family-guardian-wallet
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
@@ -31,7 +32,7 @@ dev: _install
     npm run start
 
 # Launch the Settings instance (pause_protocol = false), owned by your wallet's
-# key, and save it to settings.json. Gift cards are bound to it. <delay> is the
+# key, and save it to settings.json. Pockets are bound to it. <delay> is the
 # minimum ms between proposing a change and applying it.
 settings-init delay="0": _install
     npx tsx src/cli.ts settings-init {{delay}}
@@ -44,17 +45,30 @@ pause: _install
 unpause: _install
     npx tsx src/cli.ts unpause
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
+# Create a pocket: lock <lovelace> for one person. <tier> is 0 = child,
+# 1 = elderly parent, 2 = agent helper. <owner> is the owner's payment key
+# hash. Submits to the local devnet if one is running (INDEXER_URL in ../.env),
+# else to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
 # .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+pocket-create tier owner lovelace: _install
+    npx tsx src/cli.ts pocket-create {{tier}} {{owner}} {{lovelace}}
 
-# Redeem the gift card produced by the create transaction <txhash>. Fails while
-# the protocol is paused.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Spend <lovelace> from the pocket produced by <txhash> to <payout>.
+# Fails while the protocol is paused or the pocket is frozen, and over caps.
+pocket-spend txhash payout lovelace: _install
+    npx tsx src/cli.ts pocket-spend {{txhash}} {{payout}} {{lovelace}}
+
+# Freeze the pocket produced by <txhash> (guardian only, instant).
+pocket-freeze txhash: _install
+    npx tsx src/cli.ts pocket-freeze {{txhash}}
+
+# Unfreeze the pocket produced by <txhash> (guardian only).
+pocket-unfreeze txhash: _install
+    npx tsx src/cli.ts pocket-unfreeze {{txhash}}
+
+# Top the pocket produced by <txhash> up by <lovelace> (guardian only).
+pocket-refill txhash lovelace: _install
+    npx tsx src/cli.ts pocket-refill {{txhash}} {{lovelace}}
 
 clean:
     @rm -rf node_modules dist

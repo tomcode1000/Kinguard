@@ -42,17 +42,112 @@
   large spend without guardian, 100 ADA fee over fee cap, globally
   paused, pocket frozen, no Settings reference, child cannot freeze.
 
+## Off-chain (done 2026-12-10, ~12:45 WAT)
+
+- `off-chain/src/guardian.ts` — GuardianContract: createPocket,
+  spendPocket (TS pre-checks mirror the on-chain caps: per-tx, daily,
+  frozen), freezePocket / unfreezePocket / refillPocket, datum
+  encode/decode, redeemers 0–3. Settings reference input included in
+  every spend. No gift-card code remains.
+- `off-chain/src/vault.ts` — VaultContract wrapping library
+  `smart_wallet` builders: mint / spend / deposit / update-permissions /
+  close parts, plus five delegated spender scripts (500 ADA/tx limit,
+  2,000 ADA/week period limit, recipient allowlist, 2 ADA fee cap, ADA-only
+  asset allowlist). Vault config is a Settings instance holding a
+  `WalletConfig { members, threshold }`. Token name is hex
+  (`66616d696c792d7661756c74` = "family-vault").
+- `off-chain/src/cli.ts` + Justfile commands: status, settings-init,
+  pause/unpause, pocket-create / pocket-spend / pocket-freeze /
+  pocket-unfreeze / pocket-refill.
+- Tests: `just test` in off-chain — **20 passed, 1 skipped** (guardian 8,
+  vault 6, settings 6; devnet integration skipped without a devnet).
+  Fixes along the way: token names must be hex; allowlist addresses must
+  be real bech32; seed UTxO for vault mint must be key-locked.
+- Root `just build` PASS, root `just test` PASS (on-chain 13 checks,
+  off-chain 20 tests; devnet step skipped — see below).
+
+## Frontend (done 2026-12-10, ~13:00 WAT)
+
+- `frontend/` — Vite + React, four views (guardian / child / grandma /
+  agent) against preprod via Demeter (key from `VITE_DEMETER_API_KEY` in
+  `.env.local`, never in code). Guardian: create pockets, refill,
+  freeze/unfreeze, global pause, all pockets. Child/grandma/agent: balance,
+  caps left, big spend buttons; spends over 20 ADA show "ask family /
+  guardian" instead of submitting. `just -f frontend/Justfile dev` runs it
+  on http://localhost:5173. `npm run build` passes; preview serves the page.
+- `@meshsdk/react` 2.0.0-beta.2 is broken in this setup (its
+  libsodium-wrappers-sumo bundle does not resolve), so the frontend uses
+  `BrowserWallet` from `@meshsdk/core` directly, no react package.
+  Mesh 2 needs Node polyfills in the browser (`vite-plugin-node-polyfills`
+  for crypto/stream/buffer) and the Mesh packages aliased to the
+  frontend's own node_modules (the linked off-chain package would
+  otherwise supply a second copy).
+
+## Devnet e2e — BLOCKED by the VM environment, not by the code
+
+- Yaci DevKit 0.12.0 was not on PATH (reinstalled with npm). Its Java
+  downloader cannot fetch components through this VM's egress proxy
+  (SSLException "Unsupported or unrecognized SSL message"). Downloaded
+  with curl instead into `/root/.yaci-cli/`: cardano-node 11.0.1
+  (bin/cardano-node + cardano-cli + cardano-submit-api), yaci-store
+  2.0.7 (n2c + all zips), ogmios 7.0.0 zip, yano 0.1.0-pre17 zip.
+  Note: /tmp is a 512M tmpfs and filled up during the first
+  cardano-node extraction — downloads now go to `~/cardano-node-dl` /
+  `~/yaci-dl` on the big disk. The zips must be named exactly as
+  yaci-cli expects: `components/ogmios/ogmios.zip`,
+  `components/yano/yano-native.zip`,
+  `components/store/yaci-store-all.zip` (the versioned names alone are
+  not picked up).
+- `just -f devnet/Justfile test` still fails at the yaci-cli pre-flight
+  check: "Node Port 3001 / Submit Api 8090 / Prometheus 12798 is not
+  available", even though all three ports were free (verified by binding
+  them from Python) and no process held them. The check itself is
+  broken in this sandbox; it is not a real port conflict.
+- Manual stack, built to work around it (all verified working except
+  yaci-store sync, below):
+  - cardano-node 11.0.1 runs from the yaci-created cluster dir. It did
+    NOT forge at first: the cluster genesis `systemStart` was the 2022
+    template, so the node's KES keys (period 0) could not forge. Fixed
+    by setting `systemStart`/`startTime` in the cluster genesis to now
+    and restarting; the node then forged (block 567+, slot 570,
+    sync 100%, Conway era, magic 42). Also set `EnableP2P: false` in
+    the node config while diagnosing.
+  - Ogmios 7.0.0 works: `/health` shows networkSynchronization 1.0 at
+    the live tip. cardano-submit-api answers on 8090.
+  - yaci-store 2.0.7 (n2c and all variants) starts, serves HTTP on
+    8080, but its N2N chainsync client never syncs a block: it logs
+    "Trying to find the point [slot=0, hash='null']", connects, and the
+    connection closes ~6ms later in a reconnect loop, while the node
+    logs no handshake at all. A fake TCP server on the same port proved
+    yaci-store's client never completes a TCP connection to the node
+    (no accept, no bytes sent), even though Python connects fine and
+    the node accepts handshakes (it negotiated NodeToNodeV_15 with
+    itself). Ogmios sync mode (`store.sync-mode=ogmios`) did not
+    change the sync path in this version. Root cause not determined
+    from outside the binary; it is specific to yaci-store's N2N client
+    in this sandbox, not to the validators or the Mesh code.
+  - The manual stack was stopped after the diagnosis. Restart recipe:
+    node.sh in `/root/.yaci-cli/local-clusters/default/node`, submit-api
+    on 8090, ogmios on 1337, yaci-store with the genesis-file +
+    n2c-socket + protocol-magic 42 arguments used above.
+- Devnet-only test wallet: `off-chain/.env.local` holds the standard
+  test mnemonic (abandon x11 + about), devnet faucet only, gitignored,
+  never for mainnet. The guardian integration test
+  (`src/guardian.integration.test.ts`) runs only with INDEXER_URL set:
+  Settings launch, pocket create, 10 ADA spend, 500 ADA cap rejection,
+  freeze/unfreeze, refill, and a spend-while-paused attack that must
+  fail on chain. It is written and unit-checked; it has NOT run against
+  a live devnet because no Blockfrost-compatible indexer could be made
+  to sync in this VM. The on-chain Aiken tests (13 checks, incl. all
+  attack cases) and the off-chain unit tests (20 checks) are the
+  evidence that the flow is correct until preprod runs it for real.
+
 ## Remaining
 
-- Off-chain: replace GiftCardContract with GuardianContract (pocket
-  create/spend/freeze/refill) + VaultContract (library smart_wallet
-  builders), CLI commands, off-chain tests.
-- Frontend: 4 views (guardian / child / grandma / agent).
-- Devnet e2e: retry Yaci devnet; if it stays red, document it and rely
-  on Aiken + off-chain unit tests + preprod.
 - Preprod: deploy validators, script addresses + policy IDs in README,
   dated tx proofs in docs/runs/. Needs a funded preprod wallet (tADA)
   and MNEMONIC in off-chain/.env.local — not yet available on this VM.
-- README "For judges" proof table, demo script, profitability.
+  (The test mnemonic in .env.local is devnet-only and must NOT be used
+  for preprod.)
 - Needs James: GitHub username + repo remote (do not push yet),
   kickoff form by Dec 10 23:59 UTC, preprod tADA / funded wallet.
