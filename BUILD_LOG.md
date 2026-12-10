@@ -276,3 +276,34 @@ addresses and policy IDs in README "Preprod deployment".
 ## 2026-12-10, Rebrand to KinGuard
 
 - Product renamed Family Guardian Wallet -> KinGuard; repo https://github.com/tomcode1000/Kinguard.git (public, empty, created before first push). No story, feature, cap, or validator change — user-facing names and package names only (`kinguard-off-chain`, `kinguard-frontend`).
+
+## Day 2 — Preprod proofs finished, frontend live (2026-12-10 evening)
+
+- Large co-sign spend: 30 ADA pocket spend `595b8cdb…` (block
+  5513461, fee 0.303936 ADA), pocket 75 ADA after, `spent_today`
+  45 ADA. README proof-table row updated from Aiken-only to
+  preprod-proven.
+- Vault attacks, both rejected by script evaluation at build time
+  (Mesh evaluates against the chain before submitting; no tx
+  landed, no funds moved): 550 ADA over the per-tx limit —
+  `lovelace_spending_limit` `d513e1d3…`; 5 ADA to a non-allowlisted
+  address — `full_recipient_allow_list` `871f2730…`. A 500 ADA
+  deposit (`5ee86d79…`, block 5513467) made the over-limit attempt
+  fundable first, and a valid 5 ADA control spend (`445a606e…`,
+  block 5513468) validated the datum/validity construction.
+- Vault datum is a Plutus **map**, not a list pair: a first
+  re-encode misclassified plain ints as Constrs (the
+  `v.constructor !== undefined` check is true for every plain
+  object), so the deposit failed script evaluation with no tx
+  landed. Fixed by testing `v.fields !== undefined`; the
+  re-encoded datum then matched on-chain CBOR byte-for-byte.
+- Frontend: `frontend/.env.example` now holds the deployed
+  Settings values; `npm run build` PASS, frontend Vitest 10
+  passed, Vite dev serves HTTP 200 at `http://localhost:5173`;
+  live preprod data via the same calls the app uses showed child
+  pocket 75 ADA / 155 ADA left today, vault 592 ADA, Settings
+  not paused. Browser-wallet connect (Eternl) not exercised on
+  this VM (no browser wallet installed).
+- Final state after Day 2: deploy wallet 158.795270 tADA, pocket
+  85 ADA, vault 592 ADA. Full proofs in
+  `docs/runs/2026-12-10-preprod.md` (Day 2 section).

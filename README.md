@@ -121,10 +121,26 @@ just -f off-chain/Justfile unpause
 Four views against preprod (Demeter Blockfrost, key in the hostname — never
 in code). Copy `frontend/.env.example` to `frontend/.env.local` and fill in
 `VITE_DEMETER_API_KEY` plus the Settings deployment from `off-chain/settings.json`.
+The example file already holds the deployed Settings values (seed tx
+`31a66eeb…`, index 0, auth key hash `4d5ed6f1…`, apply delay 0); only the
+Demeter key needs adding.
 
 ```bash
+cp frontend/.env.example frontend/.env.local   # add your Demeter preprod key
 just -f frontend/Justfile dev      # one command: http://localhost:5173
 ```
+
+Then connect an Eternl wallet (preprod) in the browser and pick a view.
+Verified on Preprod 2026-12-10 (Day 2): `npm run build` passes; frontend
+Vitest 10 passed (all four views render, plus the large-spend gate);
+Vite dev serves HTTP 200 at `http://localhost:5173`; live preprod data
+fetched through the same calls the app uses (`ProtocolSettings.read()` +
+`GuardianContract.findPocketUtxos()`) showed Settings not paused, child
+pocket 75 ADA with 155 ADA left today, vault 592 ADA. Only a tier-0
+child pocket exists on chain, so the grandma and agent views correctly
+show "No pocket yet." Connecting a real browser wallet was not exercised
+on this VM (no browser wallet installed); view rendering and the
+large-spend gate are covered by the Vitest render tests instead.
 
 - **Guardian:** create pockets, set caps, refill, freeze/unfreeze, global
   pause, see all pockets.
@@ -175,14 +191,16 @@ committed anywhere; `.env.example` holds placeholders only.
 | `just build` passes | On-chain Aiken build + off-chain MeshJS build + frontend Vite build, all green (see `BUILD_LOG.md`) |
 | `just test` passes | On-chain: 42 Aiken checks. Off-chain: 63 Vitest checks (guardian 24, vault 15, settings 9, blueprint 2, CLI/node helpers 13) + 1 skipped integration. Frontend: 10 Vitest checks (4 views + large-spend gate). Devnet integration: see below |
 | Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check + preprod build rejection (`docs/runs/2026-12-10-preprod.md`) |
-| Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. The pocket validator itself does NOT check the payout address; a pocket spend to a stranger is not blocked by `guardian_gate` alone. |
+| Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. Proven on preprod Day 2: a 5 ADA vault spend to a non-allowlisted address was rejected by script evaluation, no tx landed. The pocket validator itself does NOT check the payout address; a pocket spend to a stranger is not blocked by `guardian_gate` alone. |
 | Agent tries a 100 ADA fee (over 5 ADA fee cap) | Reverts — Aiken fail test (2 ADA parameter). The deployed pocket cap is 5 ADA; preprod spends paid ~0.30 ADA. |
 | Child tries a stranger address | Not blocked by the pocket validator alone (see above). Blocked when funds come from the vault, whose allowlist applies. |
 | Large spend without guardian co-sign | Reverts — Aiken fail test (30 ADA, owner only) |
 | Agent spends 10 tADA to an allowlisted seller | Works — preprod tx `87446ed8…` (block 5513279, fee 0.303462 ADA) |
 | Child spends 10 ADA to an allowlisted shop | Works — preprod tx `87446ed8…` (same tx; payout to James's preprod address) |
 | Guardian refills a pocket | Works — preprod tx `523153c7…` (block 5513284, +20 ADA, pocket 110 ADA) |
-| Guardian co-signs a large spend | Works — Aiken success test (30 ADA, owner + guardian). Not yet run on preprod. |
+| Guardian co-signs a large spend | Works — preprod tx `595b8cdb…` (block 5513461, fee 0.303936 ADA): 30 ADA from the child pocket to James's address, pocket 75 ADA after, `spent_today` 45 ADA. Day 2, `docs/runs/2026-12-10-preprod.md`. |
+| Vault spend over the per-tx limit | Reverts on chain — preprod Day 2: a 550 ADA vault spend to the allowlisted pocket was rejected by script evaluation (`lovelace_spending_limit`, 500 ADA/tx cap), no tx landed, no funds moved. |
+| Vault spend to a non-allowlisted address | Reverts on chain — preprod Day 2: a 5 ADA vault spend to James's address (not on the vault allowlist) was rejected by script evaluation (`full_recipient_allow_list`), no tx landed, no funds moved. |
 | Global freeze blocks spends | Works — preprod: pause applied tx `5b1ed35e…` (block 5513300), spend-while-paused rejected on chain by script evaluation |
 | Pocket freeze is instant | Works — preprod tx `2aef92b4…` (block 5513280); spend-while-frozen rejected; unfreeze tx `044f3667…` |
 | Vault pays the pocket 5 ADA | Works — preprod tx `0fc4e563…` (block 5513357, fee 0.890697 ADA), vault 97 ADA after |
@@ -222,6 +240,12 @@ apply `b6bf6675…` (block 5513309); confirm spend `b1ea7a09…` (block
 5513314); vault config launch `8f601fe8…` (block 5513342); vault mint
 `f0f89663…` (block 5513348); vault deposit `9b4ab644…` (block 5513356,
 +50 ADA); vault spend to pocket `0fc4e563…` (block 5513357, 5 ADA).
+Day 2 (2026-12-10): large co-sign spend `595b8cdb…` (block 5513461,
+30 ADA); vault deposit `5ee86d79…` (block 5513467, +500 ADA); vault
+spend to pocket `445a606e…` (block 5513468, 5 ADA); vault attacks
+rejected by script evaluation with no tx landing (550 ADA over the
+per-tx limit; 5 ADA to a non-allowlisted address). Final state after
+Day 2: deploy wallet 158.795270 tADA, pocket 85 ADA, vault 592 ADA.
 
 Two things the deploy changed in the code, both proven necessary on
 chain (see `docs/runs/2026-12-10-preprod.md` for the full story):
