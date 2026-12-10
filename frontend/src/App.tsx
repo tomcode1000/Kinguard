@@ -12,6 +12,19 @@ import { ADA, demeterProvider, TIERS, type View } from "./lib";
 const PER_TX_CAP = 50_000_000;
 const DAILY_CAP = 200_000_000;
 
+/** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
+export function needsGuardianApproval(amountAda: number): boolean {
+  return amountAda > 20;
+}
+
+/** Message shown instead of submitting a large spend. Pure, so it is unit-testable without a wallet. */
+export function largeSpendMessage(view: View, amountAda: number): string | null {
+  if (!needsGuardianApproval(amountAda)) return null;
+  return view === "grandma"
+    ? "Over 20 ADA — ask your son or daughter to approve this."
+    : "Over 20 ADA — the guardian needs to approve this.";
+}
+
 function settingsDeployment(): SettingsDeployment | null {
   const seedTxHash = import.meta.env.VITE_SETTINGS_SEED_TX as string | undefined;
   const seedIndex = Number(import.meta.env.VITE_SETTINGS_SEED_INDEX ?? "0");
@@ -285,12 +298,9 @@ export default function App() {
                   style={bigBtn}
                   onClick={() => {
                     const ada = Number(amountAda);
-                    if (ada > 20) {
-                      setStatus(
-                        view === "grandma"
-                          ? "Over 20 ADA — ask your son or daughter to approve this."
-                          : "Over 20 ADA — the guardian needs to approve this.",
-                      );
+                    const message = largeSpendMessage(view, ada);
+                    if (message !== null) {
+                      setStatus(message);
                       return;
                     }
                     run("Spend", () =>
