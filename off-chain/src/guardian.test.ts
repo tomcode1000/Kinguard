@@ -209,7 +209,10 @@ describe("Guardian pocket off-chain", () => {
     expect(DAILY_CAP).toBe(200_000_000);
     expect(WEEKLY_CAP).toBe(500_000_000);
     expect(LARGE_SPEND_THRESHOLD).toBe(20_000_000);
-    expect(MAX_FEE).toBe(2_000_000);
+    // 5 ADA, not 2: Mesh's pre-evaluation fee estimate (placeholder max
+    // execution budgets) is ~2.02 ADA, so a 2 ADA cap makes every real
+    // spend fail evaluation. See MAX_FEE in guardian.ts.
+    expect(MAX_FEE).toBe(5_000_000);
   });
 
   it.runIf(bundled)("rejects a spend of zero before building", async () => {

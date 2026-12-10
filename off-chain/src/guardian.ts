@@ -3,6 +3,7 @@ import {
   type BuiltTx,
   type Data,
   deserializeDatum,
+  guard,
   type IFetcher,
   type ISubmitter,
   mConStr,
@@ -39,7 +40,19 @@ export const PER_TX_CAP = 50_000_000;
 export const DAILY_CAP = 200_000_000;
 export const WEEKLY_CAP = 500_000_000;
 export const LARGE_SPEND_THRESHOLD = 20_000_000;
-export const MAX_FEE = 2_000_000;
+/**
+ * The fee cap the pocket validator enforces (a validator parameter, so it
+ * is part of the pocket script address). 5 ADA, not 2: Mesh builds the tx
+ * for evaluation with placeholder max execution budgets (17.5M mem /
+ * 10B steps), which prices the fee at ~2.02 ADA before evaluation can
+ * lower it to the real ~0.3 ADA. A 2 ADA cap therefore makes every spend
+ * fail evaluation on a real chain (found on preprod, 2026-12-10) even
+ * though the fee actually paid is far below the cap. The cap still
+ * bounds runaway fees; it must simply exceed Mesh's pre-evaluation
+ * estimate. The Aiken boundary tests still use a 2 ADA cap as a
+ * parameter, so the validator logic itself is unchanged.
+ */
+export const MAX_FEE = 5_000_000;
 
 /** Pocket owner tier: 0 = child, 1 = elderly parent, 2 = agent helper. */
 export type Tier = 0 | 1 | 2;
@@ -291,6 +304,13 @@ export class GuardianContract {
     }
     const script = this.guardianScript(maxFee);
     const newDatum: PocketDatum = { ...datum, spentToday: datum.spentToday + amount };
+    // The validator checks tx.extra_signatories for the signer: the owner
+    // for small spends, the guardian for spends over the large-spend
+    // threshold. Mesh's TxBuilder only writes extra_signatories from
+    // `guard` parts, so the spend must carry one — without it the script
+    // always fails on chain (found by the first preprod spend attempt,
+    // 2026-12-10: evaluation failed with no required signers in the tx).
+    const signer = amount > LARGE_SPEND_THRESHOLD ? datum.guardian : datum.owner;
     return this.builder.build(
       [
         spend.plutus({
@@ -299,6 +319,7 @@ export class GuardianContract {
           redeemer: { data: redeemers.spend() },
           label: "pocket",
         }),
+        guard.pubKey({ keyHash: signer }),
         referenceInput({ utxo: settingsUtxo, label: "settings" }),
         output({
           address: payoutAddress,
@@ -348,6 +369,8 @@ export class GuardianContract {
           redeemer: { data: redeemers.refill() },
           label: "pocket",
         }),
+        // Refill is guardian-only: the validator checks extra_signatories.
+        guard.pubKey({ keyHash: datum.guardian }),
         output({
           label: "pocket",
           address: pocketUtxo.output.address,
@@ -379,6 +402,9 @@ export class GuardianContract {
           redeemer: { data: redeemer },
           label: "pocket",
         }),
+        // Freeze/Unfreeze are guardian-only: the validator checks
+        // extra_signatories (see spendPocket above).
+        guard.pubKey({ keyHash: datum.guardian }),
         output({
           label: "pocket",
           address: pocketUtxo.output.address,

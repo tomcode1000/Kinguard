@@ -115,7 +115,10 @@ describe("Family vault (ContractsLibrary smart_wallet)", () => {
   it("pins the vault cap constants and the vault token name", () => {
     expect(VAULT_PER_TX_CAP).toBe(500_000_000);
     expect(VAULT_WEEKLY_CAP).toBe(2_000_000_000);
-    expect(VAULT_FEE_CAP).toBe(2_000_000);
+    // 5 ADA, not 2: Mesh's pre-evaluation fee estimate is ~2.02 ADA, so
+    // a 2 ADA cap makes every real vault spend fail evaluation.
+    // See VAULT_FEE_CAP in vault.ts.
+    expect(VAULT_FEE_CAP).toBe(5_000_000);
     expect(VAULT_TOKEN_NAME).toBe(Buffer.from("family-vault", "utf8").toString("hex"));
   });
 

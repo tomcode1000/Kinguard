@@ -36,8 +36,8 @@ import {
   SETTINGS_TOKEN_NAME,
   type SettingsDatum,
   type SettingsParams,
+  settingsScript,
   settingsScriptAddress,
-  settingsTypedScript,
   walletConfigToData,
 } from "@contracts-library/meshjs";
 
@@ -53,7 +53,7 @@ import {
  * - lovelace_spending_limit: 500 ADA per vault tx
  * - lovelace_spending_period_limit: 2000 ADA per week
  * - full_recipient_allow_list: pocket addresses + guardian address only
- * - fee_cap: 2 ADA per vault spend
+ * - fee_cap: 5 ADA per vault spend
  * - asset_allow_list: ADA only
  *
  * The vault config Settings instance is separate from the pocket-freeze
@@ -67,7 +67,12 @@ export const VAULT_TOKEN_NAME = "66616d696c792d7661756c74";
 export const VAULT_PER_TX_CAP = 500_000_000;
 export const VAULT_WEEKLY_CAP = 2_000_000_000;
 export const VAULT_WEEK_INTERVAL_MS = 604_800_000;
-export const VAULT_FEE_CAP = 2_000_000;
+// 5 ADA, not 2: same Mesh pre-evaluation fee-estimate reason as the
+// pocket MAX_FEE (see guardian.ts) — the tx Mesh sends for evaluation
+// prices its fee at ~2.02 ADA from placeholder max execution budgets,
+// so a 2 ADA fee cap makes every vault spend fail evaluation even
+// though the fee actually paid is ~0.3 ADA.
+export const VAULT_FEE_CAP = 5_000_000;
 
 export type VaultProvider = IFetcher & ISubmitter;
 
@@ -108,7 +113,15 @@ export function vaultConfigParams(
 }
 
 export function vaultConfigScript(deployment: VaultDeployment) {
-  return settingsTypedScript(vaultConfigParams(deployment));
+  // The REFERENCE settings validator, not the typed fork: the typed fork
+  // only accepts values shaped `Constr(0, [_])` (single field), while
+  // `WalletConfig` is `Constr(0, [members, threshold])` (two fields).
+  // Launching the config under the typed fork fails script evaluation
+  // on chain (found on preprod, 2026-12-10). The reference validator's
+  // validate_datum accepts any value; the shape is still enforced where
+  // it matters — the smart_wallet casts `current` to WalletConfig on
+  // every spend, so a malformed config rejects the spend, not the launch.
+  return settingsScript(vaultConfigParams(deployment));
 }
 
 export class VaultContract {
