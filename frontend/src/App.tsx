@@ -434,6 +434,18 @@ export default function App() {
               </div>
             );
           })}
+          <div style={{ borderTop: "1px solid #334155", paddingTop: 8, marginTop: 12 }}>
+            <h3 style={{ margin: "4px 0" }}>Inheritance</h3>
+            <p style={{ color: "#94a3b8", fontSize: 13, margin: "4px 0" }}>
+              Heir: <code>64448317…</code> · Register:{" "}
+              <code>addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2</code>
+            </p>
+            <p style={{ color: "#94a3b8", fontSize: 13, margin: "4px 0" }}>
+              If the guardian is quiet for 90 days, the heir can claim the vault after a
+              30-day wait (10-minute demo wait on the demo vault). Any family member can
+              veto during the wait. Proven on Preprod — see the run file.
+            </p>
+          </div>
           <button style={{ ...bigBtn, background: "#334155", color: "#f1f5f9", marginTop: 12 }} onClick={refresh}>
             Refresh
           </button>
