@@ -6,6 +6,7 @@ import {
   INACTIVITY_MS,
   INHERITANCE_DEMO_APPLY_DELAY_MS,
   inheritanceData,
+  REGISTER_MIN_UTXO_LOVELACE,
   WAIT_MS,
 } from "./inheritance.js";
 
@@ -65,5 +66,13 @@ describe("inheritance record data", () => {
 
   it("claimableAfter is lastSeen plus the 90-day inactivity window", () => {
     expect(RECORD.claimableAfter - RECORD.guardianLastSeen).toBe(INACTIVITY_MS);
+  });
+
+  it("launches the register above the propose continuation's min-UTxO", () => {
+    // A backdate propose failed on preprod on 2026-12-10: the pending
+    // datum needs 1,611,940 min-UTxO, over the library's 1,500,000
+    // default, and proposeParts copies the launch value forward.
+    expect(REGISTER_MIN_UTXO_LOVELACE).toBe(2_000_000n);
+    expect(REGISTER_MIN_UTXO_LOVELACE).toBeGreaterThan(1_611_940n);
   });
 });
