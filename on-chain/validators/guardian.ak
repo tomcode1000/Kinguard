@@ -40,8 +40,15 @@ use protocol_settings
 //    without the guardian signing.
 // 3. Curfew — child pockets (tier 0) spend 07:00–21:00 UTC, agent pockets
 //    (tier 2) spend Monday–Friday UTC, read from the transaction validity
-//    range against `system_start_ms`. Elderly pockets (tier 1) have no
-//    curfew: grandma must be able to pay for medicine at night.
+//    range, which the ledger already hands scripts as POSIX time
+//    (milliseconds since the epoch — see cardano/transaction
+//    `ValidityRange`). Elderly pockets (tier 1) have no curfew: grandma
+//    must be able to pay for medicine at night.
+//    (v3 fix, 2026-12-10: the first v2 build treated the bound as a slot
+//    and added system_start + slot*1000 — a double conversion, since the
+//    bound is already POSIX ms. On preprod that made the curfew hour
+//    pseudo-random and spends failed about half the time. The
+//    `system_start_ms` parameter is gone; the bound is used directly.)
 // 4. Growing caps — every small spend (<= 20 ADA) earns one clean spend.
 //    After 10 clean spends the guardian may request a cap raise; applying
 //    it needs `cap_raise_delay_ms` to pass, the new cap is at most
@@ -105,24 +112,27 @@ pub const curfew_end_hour: Int = 21
 pub const ms_per_day: Int = 86_400_000
 pub const ms_per_hour: Int = 3_600_000
 
-fn bound_slot(bound: IntervalBound) -> Option<Int> {
+fn bound_time(bound: IntervalBound) -> Option<Int> {
   when bound.bound_type is {
-    IntervalBoundType.Finite(slot) -> Some(slot)
+    IntervalBoundType.Finite(time) -> Some(time)
     _ -> None
   }
 }
 
 /// POSIX ms of the transaction, from the validity range's lower bound
-/// (falling back to the upper bound). A spend with no finite bound has no
-/// trustworthy time, so it fails: every spend must carry a validity range.
-fn tx_time_ms(tx: Transaction, system_start_ms: Int) -> Option<Int> {
-  let lower = bound_slot(tx.validity_range.lower_bound)
-  let upper = bound_slot(tx.validity_range.upper_bound)
+/// (falling back to the upper bound). The bound is already POSIX time:
+/// the ledger converts the transaction's slot range to milliseconds
+/// before the script sees it, so no slot-clock conversion belongs here.
+/// A spend with no finite bound has no trustworthy time, so it fails:
+/// every spend must carry a validity range.
+fn tx_time_ms(tx: Transaction) -> Option<Int> {
+  let lower = bound_time(tx.validity_range.lower_bound)
+  let upper = bound_time(tx.validity_range.upper_bound)
   when lower is {
-    Some(slot) -> Some(system_start_ms + slot * 1000)
+    Some(time) -> Some(time)
     None ->
       when upper is {
-        Some(slot) -> Some(system_start_ms + slot * 1000)
+        Some(time) -> Some(time)
         None -> None
       }
   }
@@ -139,7 +149,6 @@ validator guardian_gate(
   settings_policy: PolicyId,
   settings_token_name: AssetName,
   max_fee: Int,
-  system_start_ms: Int,
   shield_delay_ms: Int,
   cap_raise_delay_ms: Int,
 ) {
@@ -176,7 +185,7 @@ validator guardian_gate(
             },
           )
         let payout_hash = payout_key_hash(payout)
-        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        expect Some(now_ms) = tx_time_ms(tx)
         let hour = now_ms % ms_per_day / ms_per_hour
         // 1970-01-01 was a Thursday; weekday 0 = Sunday .. 6 = Saturday.
         let weekday = (now_ms / ms_per_day + 4) % 7
@@ -273,7 +282,7 @@ validator guardian_gate(
         }
       }
       AllowRecipient(hash) -> {
-        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        expect Some(now_ms) = tx_time_ms(tx)
         and {
           list.has(tx.extra_signatories, pocket.guardian),
           cont_lovelace == input_lovelace,
@@ -284,7 +293,7 @@ validator guardian_gate(
         }
       }
       RequestCapRaise -> {
-        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        expect Some(now_ms) = tx_time_ms(tx)
         and {
           list.has(tx.extra_signatories, pocket.guardian),
           pocket.clean_spends >= clean_spends_for_raise,
@@ -296,7 +305,7 @@ validator guardian_gate(
         }
       }
       ApplyCapRaise(new_cap) -> {
-        expect Some(now_ms) = tx_time_ms(tx, system_start_ms)
+        expect Some(now_ms) = tx_time_ms(tx)
         expect Some(requested_at) = pocket.cap_raise_requested_at
         and {
           list.has(tx.extra_signatories, pocket.guardian),
@@ -337,26 +346,27 @@ const test_member3: VerificationKeyHash =
 const test_stranger: VerificationKeyHash =
   #"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
-/// Preprod Shelley slot clock (Mesh SLOT_CONFIG_NETWORK, verified
-/// against the live chain: slot 141246742 == 2026-12-10 19:12:22 UTC):
-/// time_ms = 1_655_683_200_000 + slot * 1000, i.e. zeroTime
-/// 2022-06-21 00:00:00 UTC at zeroSlot 86400, 1 s slots.
-const test_system_start: Int = 1_655_683_200_000
+/// The tests pass POSIX times directly, exactly as the ledger hands
+/// them to the script (see `tx_time_ms`): no slot conversion anywhere.
 const test_shield_delay: Int = 86_400_000
 const test_cap_raise_delay: Int = 86_400_000
 
 /// Thursday 2026-12-10 19:00 UTC — inside the child curfew, a weekday.
-const test_slot: Int = 141_246_000
+const test_time: Int = 1_796_929_200_000
 /// Same day 23:00 UTC — outside the child curfew.
-const test_slot_night: Int = 141_260_400
+const test_time_night: Int = 1_796_943_600_000
 /// Same day 07:00 UTC — curfew start (inclusive).
-const test_slot_morning: Int = 141_202_800
+const test_time_morning: Int = 1_796_886_000_000
 /// Same day 21:00 UTC — curfew end (exclusive).
-const test_slot_evening: Int = 141_253_200
+const test_time_evening: Int = 1_796_936_400_000
 /// Friday 2026-12-11 10:00 UTC — a weekday morning.
-const test_slot_friday: Int = 141_300_000
+const test_time_friday: Int = 1_796_983_200_000
 /// Saturday 2026-12-12 19:00 UTC — a weekend evening.
-const test_slot_saturday: Int = 141_418_800
+const test_time_saturday: Int = 1_797_102_000_000
+/// Friday 2026-12-11 19:00 UTC — 24h after the 19:00 add (shield delay).
+const test_time_friday_evening: Int = 1_797_015_600_000
+/// Friday 2026-12-11 12:00 UTC — a midday spend the next day.
+const test_time_noon_next_day: Int = 1_796_990_400_000
 
 const test_pocket = PocketDatum {
   owner: test_owner,
@@ -403,8 +413,8 @@ fn payout_output(vkh: VerificationKeyHash, value: Int) -> Output {
   }
 }
 
-fn with_slot(tx: Transaction, slot: Int) -> Transaction {
-  Transaction { ..tx, validity_range: between(slot, slot + 600) }
+fn with_time(tx: Transaction, time_ms: Int) -> Transaction {
+  Transaction { ..tx, validity_range: between(time_ms, time_ms + 600_000) }
 }
 
 /// A spend-shaped tx: input 100 ADA, payout to `payout_vkh`, continuation
@@ -439,7 +449,7 @@ fn pocket_tx_to(
     ],
     extra_signatories: signers,
     fee,
-    validity_range: between(test_slot, test_slot + 600),
+    validity_range: between(test_time, test_time + 600_000),
   }
 }
 
@@ -448,7 +458,6 @@ fn run_spend(tx: Transaction) -> Bool {
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(test_pocket),
@@ -463,7 +472,6 @@ fn run_action(action: Action, tx: Transaction) -> Bool {
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(test_pocket),
@@ -504,14 +512,13 @@ test success_agent_spends_10_ada() {
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
-      validity_range: between(test_slot, test_slot + 600),
+      validity_range: between(test_time, test_time + 600_000),
     }
       |> with_settings(False)
   guardian_gate.spend(
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(pocket),
@@ -554,7 +561,7 @@ test fail_agent_spends_500_ada_over_cap() fail {
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
-      validity_range: between(test_slot, test_slot + 600),
+      validity_range: between(test_time, test_time + 600_000),
     }
       |> with_settings(False)
   run_spend(tx)
@@ -580,14 +587,13 @@ test fail_spend_over_daily_cap() fail {
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
-      validity_range: between(test_slot, test_slot + 600),
+      validity_range: between(test_time, test_time + 600_000),
     }
       |> with_settings(False)
   guardian_gate.spend(
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(pocket),
@@ -654,14 +660,13 @@ test fail_spend_when_pocket_frozen() fail {
       ],
       extra_signatories: [test_owner],
       fee: 1_000_000,
-      validity_range: between(test_slot, test_slot + 600),
+      validity_range: between(test_time, test_time + 600_000),
     }
       |> with_settings(False)
   guardian_gate.spend(
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(pocket),
@@ -762,7 +767,7 @@ fn spend_tx_to(
     ],
     extra_signatories: signers,
     fee,
-    validity_range: between(test_slot, test_slot + 600),
+    validity_range: between(test_time, test_time + 600_000),
   }
 }
 
@@ -771,7 +776,6 @@ fn run_spend_with(pocket: PocketDatum, tx: Transaction) -> Bool {
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(pocket),
@@ -786,7 +790,6 @@ fn run_action_with(pocket: PocketDatum, action: Action, tx: Transaction) -> Bool
     #"11111111111111111111111111111111111111111111111111111111",
     "settings",
     2_000_000,
-    test_system_start,
     test_shield_delay,
     test_cap_raise_delay,
     Some(pocket),
@@ -1348,7 +1351,7 @@ test success_spend_to_pending_recipient_after_delay() {
       1_000_000,
       test_stranger,
     )
-      |> with_slot(141_332_400)
+      |> with_time(test_time_friday_evening)
       |> with_settings(False)
   run_spend_with(pocket, tx)
 }
@@ -1401,7 +1404,7 @@ test fail_child_spend_at_23_00() fail {
       [test_owner],
       1_000_000,
     )
-      |> with_slot(test_slot_night)
+      |> with_time(test_time_night)
       |> with_settings(False)
   run_spend(tx)
 }
@@ -1415,7 +1418,7 @@ test success_child_spend_at_07_00() {
       [test_owner],
       1_000_000,
     )
-      |> with_slot(test_slot_morning)
+      |> with_time(test_time_morning)
       |> with_settings(False)
   run_spend(tx)
 }
@@ -1429,7 +1432,7 @@ test fail_child_spend_at_21_00() fail {
       [test_owner],
       1_000_000,
     )
-      |> with_slot(test_slot_evening)
+      |> with_time(test_time_evening)
       |> with_settings(False)
   run_spend(tx)
 }
@@ -1446,7 +1449,7 @@ test fail_agent_spend_on_saturday() fail {
       [test_owner],
       1_000_000,
     )
-      |> with_slot(test_slot_saturday)
+      |> with_time(test_time_saturday)
       |> with_settings(False)
   run_spend_with(pocket, tx)
 }
@@ -1463,7 +1466,7 @@ test success_agent_spend_on_friday() {
       [test_owner],
       1_000_000,
     )
-      |> with_slot(test_slot_friday)
+      |> with_time(test_time_friday)
       |> with_settings(False)
   run_spend_with(pocket, tx)
 }
@@ -1480,7 +1483,7 @@ test success_elder_spend_at_23_00() {
       [test_owner],
       1_000_000,
     )
-      |> with_slot(test_slot_night)
+      |> with_time(test_time_night)
       |> with_settings(False)
   run_spend_with(pocket, tx)
 }
@@ -1622,7 +1625,7 @@ test success_cap_raise_apply_after_delay() {
       [test_guardian],
       1_000_000,
     )
-      |> with_slot(141_332_400)
+      |> with_time(test_time_friday_evening)
       |> with_settings(False)
   run_action_with(pocket, ApplyCapRaise(60_000_000), tx)
 }
@@ -1649,7 +1652,7 @@ test fail_cap_raise_apply_over_100_ada() fail {
       [test_guardian],
       1_000_000,
     )
-      |> with_slot(141_332_400)
+      |> with_time(test_time_friday_evening)
       |> with_settings(False)
   run_action_with(pocket, ApplyCapRaise(101_000_000), tx)
 }
@@ -1667,7 +1670,7 @@ test fail_cap_raise_apply_without_request() fail {
       [test_guardian],
       1_000_000,
     )
-      |> with_slot(141_332_400)
+      |> with_time(test_time_friday_evening)
       |> with_settings(False)
   run_action(ApplyCapRaise(60_000_000), tx)
 }
@@ -1712,5 +1715,21 @@ test fail_large_spend_with_family_vote_to_stranger() fail {
       test_stranger,
     )
       |> with_settings(False)
+  run_spend(tx)
+}
+
+test success_spend_noon_next_day() {
+  // Tomorrow 2026-12-11 12:00 UTC: child curfew allows midday spends.
+  // Regression test for the v3 time fix: the old code treated this
+  // POSIX time as a slot and failed the spend on the live chain.
+  let tx =
+    pocket_tx(
+      95_000_000,
+      PocketDatum { ..test_pocket, spent_today: 5_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+      |> with_time(test_time_noon_next_day)
   run_spend(tx)
 }
