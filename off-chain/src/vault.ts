@@ -73,6 +73,10 @@ export const VAULT_WEEK_INTERVAL_MS = 604_800_000;
 // so a 2 ADA fee cap makes every vault spend fail evaluation even
 // though the fee actually paid is ~0.3 ADA.
 export const VAULT_FEE_CAP = 5_000_000;
+/** Lovelace on a newly minted vault's wallet output. The library's
+ * walletMintParts hardcodes 1,500,000, but the wallet datum needs
+ * ~1,805,890 min-UTxO on preprod (Day 1 deploy), so mintParts raises it. */
+export const VAULT_MIN_UTXO_LOVELACE = 2_000_000;
 
 export type VaultProvider = IFetcher & ISubmitter;
 
@@ -224,7 +228,7 @@ export class VaultContract {
   ): ReturnType<typeof walletMintParts> {
     const script = this.walletScript();
     const scripts = this.spenderScripts(allowedRecipients);
-    return walletMintParts({
+    const parts = walletMintParts({
       script,
       walletTokenName: this.deployment.walletTokenName,
       seedUtxo,
@@ -233,6 +237,33 @@ export class VaultContract {
       registerScripts: scripts,
       networkId,
     });
+    // The library hardcodes the wallet output at 1,500,000 lovelace with
+    // no override, but the 3-script wallet datum needs ~1,805,890
+    // min-UTxO on preprod (found on the Day 1 deploy), so a mint built
+    // from these parts fails the min-coin check. Raise the wallet output
+    // to VAULT_MIN_UTXO_LOVELACE; the parts are frozen, so rebuild the
+    // output part instead of mutating it.
+    const bump = (entry: unknown): unknown => {
+      if (Array.isArray(entry)) return entry.map(bump);
+      const p = entry as {
+        kind?: string;
+        output?: { amount?: { coin?: string } };
+      };
+      if (p?.kind === "output" && p.output?.amount) {
+        return {
+          ...p,
+          output: {
+            ...p.output,
+            amount: {
+              ...p.output.amount,
+              coin: String(VAULT_MIN_UTXO_LOVELACE),
+            },
+          },
+        };
+      }
+      return entry;
+    };
+    return parts.map(bump) as ReturnType<typeof walletMintParts>;
   }
 
   /** Build a vault spend (e.g. fund a pocket) — returns parts, not a tx. */

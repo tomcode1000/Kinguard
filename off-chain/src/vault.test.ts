@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   VAULT_FEE_CAP,
+  VAULT_MIN_UTXO_LOVELACE,
   VAULT_PER_TX_CAP,
   VAULT_TOKEN_NAME,
   VAULT_WEEKLY_CAP,
@@ -93,6 +94,14 @@ describe("Family vault (ContractsLibrary smart_wallet)", () => {
     // so it must sit at a key address, not at the vault script address.
     const parts = v.mintParts(mockUtxo(KEY_ADDRESS) as never, allowedAddresses());
     expect(parts.length).toBeGreaterThan(0);
+    // The library hardcodes the wallet output at 1,500,000 lovelace, but
+    // the wallet datum needs ~1,805,890 min-UTxO on preprod, so mintParts
+    // raises it to VAULT_MIN_UTXO_LOVELACE (Day 1 deploy finding).
+    const flat = (parts as unknown[]).flat(Infinity);
+    const out = flat.find(
+      (p) => typeof p === "object" && p !== null && (p as { kind?: string }).kind === "output",
+    ) as { output: { amount: { coin: string } } };
+    expect(out.output.amount.coin).toBe(String(VAULT_MIN_UTXO_LOVELACE));
   });
 
   it("builds spend parts with the M-of-N settings reference", () => {

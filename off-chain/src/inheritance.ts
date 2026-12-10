@@ -39,8 +39,10 @@ import type { GuardianProvider, SettingsRef } from "./guardian.js";
  * instance (see ./vault.ts): propose { members: [heir], threshold: 1 },
  * wait out the config's apply delay, apply. During the wait any proposal
  * overwrites the pending one (the library's validate_propose does not
- * require next == None), so proposing the original config back is the
- * veto.
+ * require next == None), so a veto proposes a config that keeps the
+ * guardian in control with another family member added — proposing the
+ * exact current config would fail validate_propose's `next_data !=
+ * current` check (contracts_library/settings/spend.ak).
  *
  * Timers (production): the guardian is inactive after INACTIVITY_MS
  * (90 days) without a heartbeat; the claim then waits WAIT_MS (30 days)
@@ -69,6 +71,14 @@ export const INACTIVITY_MS = 90 * 24 * 60 * 60 * 1000;
 export const WAIT_MS = 30 * 24 * 60 * 60 * 1000;
 /** Demo claim wait: the demo vault config's apply delay (10 minutes). */
 export const INHERITANCE_DEMO_APPLY_DELAY_MS = 600_000;
+/**
+ * Lovelace on a newly launched register's Settings output. The library's
+ * launchParts default is 1,500,000, but proposeParts copies the input
+ * UTxO's value into the continuation, and the pending-proposal datum
+ * needs 1,611,940 min-UTxO on preprod (a backdate propose failed on
+ * 2026-12-10 with the 1,500,000 default). 2,000,000 covers it.
+ */
+export const REGISTER_MIN_UTXO_LOVELACE = 2_000_000n;
 
 export type InheritanceRecord = {
   /** Payment key hash of the named heir. */
@@ -223,6 +233,9 @@ export async function launchInheritance(
     datum: { current: inheritanceData(record), next: null, nextApply: null },
     applyAuth: { kind: "key", hash: authKeyHash },
     networkId: networkConfig(input.network).networkId === 1 ? 1 : 0,
+    // 1,500,000 (the library default) is below the min-UTxO of the
+    // propose continuation; see REGISTER_MIN_UTXO_LOVELACE.
+    minUtxoLovelace: REGISTER_MIN_UTXO_LOVELACE,
   });
   const built = await builder.build(parts, { payer: input.wallet });
   return { built, deployment };
