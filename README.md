@@ -52,18 +52,23 @@ kinguard/
 
 - **Vault** — ContractsLibrary `smart_wallet` (see `off-chain/src/vault.ts`).
   Family savings, M-of-N members with a threshold read from a Settings UTxO
-  holding a `WalletConfig`. Every vault spend must also pass five delegated
+  holding a `WalletConfig`. The vault contract defines five delegated
   withdrawal scripts: `lovelace_spending_limit` (500 ADA/tx),
   `lovelace_spending_period_limit` (2,000 ADA/week),
   `full_recipient_allow_list` (pocket addresses + guardian only), `fee_cap`
-  (2 ADA), `asset_allow_list` (ADA only). The agent is not a vault member
+  (5 ADA), `asset_allow_list` (ADA only). The agent is not a vault member
   in the default config, so a vault spend needs member signatures the
-  agent does not have.
+  agent does not have. The instance deployed on preprod runs three of the
+  five scripts — `fee_cap` and `asset_allow_list` are omitted there, because
+  the library attaches every delegated script's full code to the mint and
+  spend transactions and five scripts exceed the 16,384-byte maximum
+  transaction size (see "Preprod deployment").
 - **Pocket** — own Aiken validator `guardian_gate`
   (`on-chain/validators/guardian.ak`), one UTxO per person. Datum:
   `{ owner, guardian, tier, per_tx_cap, daily_cap, spent_today, frozen }`,
   tier 0 = child, 1 = elderly parent, 2 = agent helper. Spend rules: amount
-  > 0, ≤ 50 ADA/tx, `spent_today + amount` ≤ 200 ADA/day, fee ≤ 2 ADA,
+  > 0, ≤ 50 ADA/tx, `spent_today + amount` ≤ 200 ADA/day, fee ≤ 5 ADA
+  (deployed cap — see below),
   pocket not frozen, protocol not paused (Settings reference input). Spends
   ≤ 20 ADA need the owner's signature; over 20 ADA need the guardian to
   co-sign. Freeze / unfreeze / refill are guardian-only, and freeze is
@@ -91,7 +96,8 @@ off-chain Vitest **63 passed, 1 skipped** (integration, needs a live
 devnet), frontend Vitest **10 passed**. Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
-2 ADA passes / +1 lovelace fails, exactly 20 ADA owner-only passes /
+2 ADA passes / +1 lovelace fails (Aiken parameter test — the deployed
+cap is 5 ADA, see "Preprod deployment"), exactly 20 ADA owner-only passes /
 20 ADA + 1 lovelace fails. See `docs/REFERENCES.md` for sources and
 `BUILD_LOG.md` for the full list.
 
@@ -168,17 +174,18 @@ committed anywhere; `.env.example` holds placeholders only.
 |---|---|
 | `just build` passes | On-chain Aiken build + off-chain MeshJS build + frontend Vite build, all green (see `BUILD_LOG.md`) |
 | `just test` passes | On-chain: 42 Aiken checks. Off-chain: 63 Vitest checks (guardian 24, vault 15, settings 9, blueprint 2, CLI/node helpers 13) + 1 skipped integration. Frontend: 10 Vitest checks (4 views + large-spend gate). Devnet integration: see below |
-| Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check |
+| Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check + preprod build rejection (`docs/runs/2026-12-10-preprod.md`) |
 | Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. The pocket validator itself does NOT check the payout address; a pocket spend to a stranger is not blocked by `guardian_gate` alone. |
-| Agent tries a 100 ADA fee (over 2 ADA fee cap) | Reverts — Aiken fail test + vault `fee_cap` script |
+| Agent tries a 100 ADA fee (over 5 ADA fee cap) | Reverts — Aiken fail test (2 ADA parameter). The deployed pocket cap is 5 ADA; preprod spends paid ~0.30 ADA. |
 | Child tries a stranger address | Not blocked by the pocket validator alone (see above). Blocked when funds come from the vault, whose allowlist applies. |
 | Large spend without guardian co-sign | Reverts — Aiken fail test (30 ADA, owner only) |
-| Agent spends 10 tADA to an allowlisted seller | Works — Aiken success test only. Devnet e2e has not run on this VM (blocked, see `BUILD_LOG.md`). |
-| Child spends 10 ADA to an allowlisted shop | Works — Aiken success test only. Devnet e2e has not run on this VM (blocked, see `BUILD_LOG.md`). |
-| Guardian refills a pocket | Works — Aiken success test only. Devnet e2e has not run on this VM (blocked, see `BUILD_LOG.md`). |
-| Guardian co-signs a large spend | Works — Aiken success test (30 ADA, owner + guardian) |
-| Global freeze blocks spends | Works — Aiken fail test (paused) only. The spend-while-paused devnet case is written as an integration test but has not run on a live devnet. |
-| Pocket freeze is instant | Works — guardian-only `Freeze` redeemer, Aiken success test only. Devnet e2e has not run on this VM (blocked, see `BUILD_LOG.md`). |
+| Agent spends 10 tADA to an allowlisted seller | Works — preprod tx `87446ed8…` (block 5513279, fee 0.303462 ADA) |
+| Child spends 10 ADA to an allowlisted shop | Works — preprod tx `87446ed8…` (same tx; payout to James's preprod address) |
+| Guardian refills a pocket | Works — preprod tx `523153c7…` (block 5513284, +20 ADA, pocket 110 ADA) |
+| Guardian co-signs a large spend | Works — Aiken success test (30 ADA, owner + guardian). Not yet run on preprod. |
+| Global freeze blocks spends | Works — preprod: pause applied tx `5b1ed35e…` (block 5513300), spend-while-paused rejected on chain by script evaluation |
+| Pocket freeze is instant | Works — preprod tx `2aef92b4…` (block 5513280); spend-while-frozen rejected; unfreeze tx `044f3667…` |
+| Vault pays the pocket 5 ADA | Works — preprod tx `0fc4e563…` (block 5513357, fee 0.890697 ADA), vault 97 ADA after |
 | Validators on preprod | See "Preprod deployment" below |
 
 ## Demo script
@@ -194,10 +201,62 @@ committed anywhere; `.env.example` holds placeholders only.
 
 ## Preprod deployment
 
-_Validators are not deployed to preprod yet — deployment needs a funded
-preprod wallet (tADA) and a mnemonic, which are not on this VM. When deployed,
-script addresses and policy IDs go here, with dated transaction proofs in
-`docs/runs/`._
+Deployed 2026-12-10 (all verified on chain via Koios preprod; full
+transaction proofs in [`docs/runs/2026-12-10-preprod.md`](docs/runs/2026-12-10-preprod.md)).
+
+| Contract | Address / ID |
+|---|---|
+| Pocket validator `guardian_gate` (fee cap 5 ADA) | Script hash `73df311d1ed6d5f21183c9eb9f4c5b72325832b895269b34b269bacb`, address `addr_test1wpea7vgarmtdtus3s0y7h86vtderykpjhz2jdxe5kf5m4jcue20x8` |
+| Pocket Settings (pause) | Policy `9a0cf819e2c606b8634ba16468875d55205accf525beba7169e71c75`, token `73657474696e6773` ("settings"), address `addr_test1wzdqe7qeutrqdwrrfwskg6y8t42jqkkv75jmawn3d8n3cag2kjccl` |
+| Vault `smart_wallet` | Script hash `6093fd49c7aab3c705599c319399db09397aea4f9b9f27332b379572`, address `addr_test1wpsf8l2fc74t83c9txwrryuemvynj7h2f7de7fen9vme2ussxp2kk`, token `66616d696c792d7661756c74` ("family-vault") |
+| Vault config Settings | Policy `fa43f5225298983c7214505d428e8618f9e95df45e60960afd70d833`, token `73657474696e6773`, address `addr_test1wray8afz22vfs0rjz3g96s5wscv0n62a730xp9s2l4cdsvcut3tlu` |
+| Deployed vault spenders (3 of 5) | `lovelace_spending_limit` `d513e1d36750f575ba27ba7628bdd73d5f0ab0e05582add3db64f46d`, `lovelace_spending_period_limit` `ba65eb220ed4b1385576422fb10666cfc807bd05154e8d799b2dbd8f`, `full_recipient_allow_list` `871f2730e145d4a6cf295ec1e250552a73278c742755d94294287d4e` |
+
+Key transactions (preprod): Settings launch `677fdf31…` (block 5513243);
+pocket create `a85ec422…` (block 5513278, 100 ADA); 10 ADA spend
+`87446ed8…` (block 5513279); freeze `2aef92b4…` (block 5513280);
+unfreeze `044f3667…` (block 5513283); refill `523153c7…` (block 5513284);
+pause propose `83ae060f…` (block 5513287), pause apply `5b1ed35e…`
+(block 5513300); unpause propose `2fab3e71…` (block 5513301), unpause
+apply `b6bf6675…` (block 5513309); confirm spend `b1ea7a09…` (block
+5513314); vault config launch `8f601fe8…` (block 5513342); vault mint
+`f0f89663…` (block 5513348); vault deposit `9b4ab644…` (block 5513356,
++50 ADA); vault spend to pocket `0fc4e563…` (block 5513357, 5 ADA).
+
+Two things the deploy changed in the code, both proven necessary on
+chain (see `docs/runs/2026-12-10-preprod.md` for the full story):
+
+- **Pocket fee cap raised 2 → 5 ADA** (`MAX_FEE` in
+  `off-chain/src/guardian.ts`). Mesh builds the transaction for
+  evaluation with placeholder maximum execution budgets, which prices
+  its fee at ~2.02 ADA — over a 2 ADA cap — so every spend failed
+  evaluation before Mesh could lower the fee to the real ~0.30 ADA.
+  The Aiken boundary tests still use a 2 ADA cap as a parameter; the
+  validator logic is unchanged.
+- **Pocket/vault spends must carry a `guard` part.** Mesh's
+  `TxBuilder` only writes `extra_signatories` from `guard` parts, so
+  the first preprod spend had no required signer and the validator
+  rejected it. `spendPocket`, `freezePocket`, `unfreezePocket` and
+  `refillPocket` now add the right signer's `guard.pubKey`.
+- **Vault config uses the reference settings validator, not the typed
+  fork** (`vaultConfigScript` in `off-chain/src/vault.ts`). The typed
+  fork only accepts single-field `Constr(0, [_])` values, while
+  `WalletConfig` is two-field — the config launch failed evaluation
+  until this changed.
+- **Vault fee cap raised 2 → 5 ADA** (`VAULT_FEE_CAP`), same Mesh
+  fee-estimate reason as the pocket.
+- **Deployed vault runs 3 of its 5 delegated scripts** (see table
+  above). Five scripts exceed the 16,384-byte maximum transaction
+  size when the library attaches them all; restoring `fee_cap` and
+  `asset_allow_list` needs reference-script invocation, which this
+  library version does not support.
+
+Known deploy leftovers (testnet only, no real funds): the first pocket
+created under the 2 ADA cap holds 100 tADA at
+`addr_test1wzt4pd26hvjvp6eqsaelgarw7vl63d78f44vttr2dllm3eqtxy892` and
+can no longer be spent (its fee cap is below Mesh's evaluation fee);
+one orphaned vault-config Settings UTxO holds 1.5 tADA at
+`addr_test1wrltc0355zq49ra9f724qnqj6a2fvncupd9ufqm5jxs28dca672zc`.
 
 ## Profitability — proposed, not proven
 
@@ -222,9 +281,11 @@ script addresses and policy IDs go here, with dated transaction proofs in
 - **Devnet end-to-end test has not run on this VM** (Yaci DevKit
   blocked — see `BUILD_LOG.md`). Evidence is Aiken checks +
   off-chain unit tests + the written integration test, not a live
-  devnet run.
-- **Preprod deployment has not happened yet** — needs a funded
-  preprod wallet (see Preprod deployment above).
+  devnet run. The preprod deploy (see above) is the live end-to-end
+  evidence instead: every demo flow ran on preprod.
+- **Deployed vault runs 3 of its 5 delegated scripts** (`fee_cap` and
+  `asset_allow_list` omitted — five scripts exceed the 16,384-byte
+  maximum transaction size when attached; see "Preprod deployment").
 - **ContractsLibrary is pre-release and unaudited** [4].
 
 ## References

@@ -31,7 +31,9 @@
   Redeemers: Spend / Freeze / Unfreeze / Refill.
   Spend checks: Settings `pause_protocol` false (global freeze), pocket
   not frozen, amount > 0, amount <= per-tx cap, spent_today + amount
-  <= daily cap, fee <= max_fee (2 ADA param), owner signs for small
+  <= daily cap, fee <= max_fee (5 ADA as deployed; Aiken tests use a
+  2 ADA parameter — raised on 2026-12-10 because Mesh's pre-evaluation
+  fee estimate is ~2.02 ADA, see "Preprod deploy"), owner signs for small
   spends, guardian co-signs for spends over 20 ADA, continuation datum
   advances spent_today.
   Freeze / Unfreeze / Refill: guardian only, value preserved (refill
@@ -144,13 +146,11 @@
 
 ## Remaining
 
-- Preprod: deploy validators, script addresses + policy IDs in README,
-  dated tx proofs in docs/runs/. Needs a funded preprod wallet (tADA)
-  and MNEMONIC in off-chain/.env.local — not yet available on this VM.
-  (The test mnemonic in .env.local is devnet-only and must NOT be used
-  for preprod.)
-- Needs James: GitHub username + repo remote (do not push yet),
-  kickoff form by Dec 10 23:59 UTC, preprod tADA / funded wallet.
+- Preprod deploy: DONE 2026-12-10 — see "Preprod deploy" below and
+  `docs/runs/2026-12-10-preprod.md`. Remaining preprod gaps: large
+  spend with guardian co-sign (Aiken only, not run on chain); vault
+  attack rejections (allowlist / period limit) not yet demonstrated.
+- Needs James: kickoff form by Dec 10 23:59 UTC (repo already pushed).
 
 ## Solidification (2026-12-10, Day 1, after the first build)
 
@@ -226,6 +226,52 @@
   not exist yet (do not push until James creates the empty public
   repo); pocket allowlist and pocket weekly cap are unbuilt
   follow-ups, listed in README Limitations.
+
+## Preprod deploy (2026-12-10, Day 1 evening)
+
+Deployed to Cardano Preprod from a fresh VM-generated deploy wallet
+(`addr_test1qpx4…`, funded with 1,000 tADA by James; final balance
+660.480265 tADA). Full proofs in `docs/runs/2026-12-10-preprod.md`;
+addresses and policy IDs in README "Preprod deployment".
+
+- Pocket Settings launch `677fdf31…` (block 5513243); child pocket
+  create `a85ec422…` (5513278, 100 ADA); 10 ADA spend `87446ed8…`
+  (5513279); over-cap 60 ADA rejected; freeze `2aef92b4…` (5513280),
+  spend-while-frozen rejected, unfreeze `044f3667…` (5513283);
+  refill `523153c7…` (5513284, +20 ADA); pause propose `83ae060f…`
+  (5513287), pause apply `5b1ed35e…` (5513300), spend-while-paused
+  rejected **on chain** by script evaluation; unpause propose
+  `2fab3e71…` (5513301), unpause apply `b6bf6675…` (5513309);
+  confirming spend `b1ea7a09…` (5513314, 5 ADA).
+- Vault config launch `8f601fe8…` (5513342); vault mint `f0f89663…`
+  (5513348); deposits `c96dede6…` (5513350) and `9b4ab644…`
+  (5513356), +50 ADA each; vault spend to pocket `0fc4e563…`
+  (5513357, 5 ADA). Final: vault 97 ADA, pocket 110 ADA total.
+- Demeter access from the VM needs a proper User-Agent
+  (`MeshJS/2.0`) plus the `project_id` header via the credential
+  surrogate; Python urllib's default UA gets Cloudflare 403. The
+  off-chain CLI's hostname-label key form does not work with the
+  surrogate, so the deploy used a patched `BlockfrostProvider`
+  (see `off-chain/src/node.ts` note). No real key in any file.
+- Bugs found only on preprod (all fixed, no test weakened):
+  1. Spends lacked `guard` parts, so the tx had no required signer
+     — added `guard.pubKey` to spend/freeze/unfreeze/refill.
+  2. Fee caps 2 ADA are below Mesh's pre-evaluation fee estimate
+     (~2.02 ADA) — `MAX_FEE` and `VAULT_FEE_CAP` raised to 5 ADA.
+     First pocket (100 tADA, 2 ADA cap) is now unspendable.
+  3. Vault config cannot use the typed settings fork (WalletConfig
+     is two-field; the typed fork accepts single-field only) —
+     `vaultConfigScript` now uses the reference validator.
+  4. Vault mint output below min-UTxO (raised to 2,000,000) and
+     five delegated scripts exceed the 16,384-byte max tx size —
+     deployed vault runs 3 scripts (`fee_cap`, `asset_allow_list`
+     omitted); restoring them needs reference-script invocation.
+  5. Vault spend needs a finite validity window, an updated period
+     state in the output datum, and the vault NFT in the change.
+- Tests after the fixes: `just build` PASS; on-chain 42 checks;
+  off-chain 63 passed, 1 skipped; frontend 10 passed (unchanged
+  counts — the two pinned constants were updated to their new
+  intended values with comments, no test weakened).
 
 ## 2026-12-10, Rebrand to KinGuard
 
