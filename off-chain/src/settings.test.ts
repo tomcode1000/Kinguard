@@ -68,4 +68,42 @@ describe("ProtocolSettings off-chain", () => {
     );
     expect(() => decodeSettings(cbor)).toThrow(/not a ProtocolSettings record/);
   });
+
+  it("rejects a datum with nextApply set but no pending value", () => {
+    // A dangling apply time with nothing to apply is malformed, not a
+    // no-pending datum: the decoder must not silently drop it.
+    const cbor = serializeData(
+      settingsDatumToData({
+        current: protocolSettingsData(false),
+        next: null,
+        nextApply: 1_700_000_000_000,
+      }),
+      "Mesh",
+    );
+    expect(() => decodeSettings(cbor)).toThrow(/dangling pending proposal/);
+  });
+
+  it("rejects a datum with a pending value but no nextApply", () => {
+    const cbor = serializeData(
+      settingsDatumToData({
+        current: protocolSettingsData(false),
+        next: protocolSettingsData(true),
+        nextApply: null,
+      }),
+      "Mesh",
+    );
+    expect(() => decodeSettings(cbor)).toThrow(/dangling pending proposal/);
+  });
+
+  it("derives a mainnet address with networkId 1, testnet with 0", () => {
+    expect(settingsRefFor(DEPLOYMENT, 1).address.startsWith("addr1")).toBe(true);
+    expect(settingsRefFor(DEPLOYMENT, 0).address.startsWith("addr_test")).toBe(true);
+    // Same instance, different network: policy id identical, address differs.
+    expect(settingsRefFor(DEPLOYMENT, 1).policyId).toBe(
+      settingsRefFor(DEPLOYMENT, 0).policyId,
+    );
+    expect(settingsRefFor(DEPLOYMENT, 1).address).not.toBe(
+      settingsRefFor(DEPLOYMENT, 0).address,
+    );
+  });
 });

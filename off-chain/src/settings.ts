@@ -166,6 +166,11 @@ export function decodeSettings(datumCbor: string): {
   const paused = decodePaused(current);
   const nextValue = decodeOption(next);
   const nextApplyValue = decodeOption(nextApply);
+  if ((nextValue === null) !== (nextApplyValue === null)) {
+    // A datum with a pending value but no apply time (or vice versa) is
+    // malformed: silently dropping it would hide a pending proposal.
+    throw new Error("Settings datum has a dangling pending proposal");
+  }
   const pending =
     nextValue && nextApplyValue?.int !== undefined
       ? { paused: decodePaused(nextValue), applyAfter: Number(nextApplyValue.int) }
