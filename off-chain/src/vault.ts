@@ -77,6 +77,12 @@ export const VAULT_FEE_CAP = 5_000_000;
  * walletMintParts hardcodes 1,500,000, but the wallet datum needs
  * ~1,805,890 min-UTxO on preprod (Day 1 deploy), so mintParts raises it. */
 export const VAULT_MIN_UTXO_LOVELACE = 2_000_000;
+/** How many of the five delegated spender scripts a vault deploys.
+ * All five do not fit in one mint transaction (16,384-byte max); the
+ * deployed set is per-tx limit, weekly period limit, recipient
+ * allowlist. Fee cap and asset allowlist are omitted (see
+ * deployedSpenderScripts); restoring them needs reference scripts. */
+export const DEPLOYED_SPENDER_COUNT = 3;
 
 export type VaultProvider = IFetcher & ISubmitter;
 
@@ -177,8 +183,12 @@ export class VaultContract {
 
   /**
    * The delegated spender scripts for this vault, parameterised by the
-   * vault's own payment credential. Each is published (registered) at
-   * mint, and must be invoked on every vault spend.
+   * vault's own payment credential. The full policy is five scripts, but
+   * only the first three are deployed (see deployedSpenderScripts): a
+   * mint registering all five builds to 18,379 bytes on preprod, over the
+   * 16,384-byte max tx size (seen on the Day 4 inheritance demo mint,
+   * 2026-12-10). The last two — fee cap and asset allowlist — are the
+   * documented omission; restoring them needs reference-script invocation.
    */
   spenderScripts(allowedRecipients: string[]): PlutusScript[] {
     const wallet = {
@@ -200,24 +210,36 @@ export class VaultContract {
     ];
   }
 
+  /**
+   * The spender scripts actually deployed on a vault: per-tx limit,
+   * weekly period limit, recipient allowlist. The fee-cap and asset
+   * allowlist scripts are omitted because a mint registering all five
+   * exceeds the 16,384-byte max tx size (18,379 bytes on preprod).
+   */
+  deployedSpenderScripts(allowedRecipients: string[]): PlutusScript[] {
+    return this.spenderScripts(allowedRecipients).slice(0, DEPLOYED_SPENDER_COUNT);
+  }
+
   walletHash(): string {
     const script = this.walletScript();
     return resolveScriptHash(script.code, script.version);
   }
 
-  /** Initial wallet datum: the spender scripts above, no depositors. */
-  walletDatum(allowedRecipients: string[]): WalletDatum {
-    const scripts = this.spenderScripts(allowedRecipients);
+  /** Initial wallet datum for a given script set: the period-limit script
+   * (index 1) carries state, the rest store the canonical marker 0. */
+  datumForScripts(scripts: PlutusScript[]): WalletDatum {
     return {
       spenders: scripts.map((s, i) => ({
         scriptHash: resolveScriptHash(s.code, s.version),
-        // lovelace_spending_period_limit is stateful (index 1): its
-        // initial state is { period: 0, accSpend: 0 }; the rest are
-        // stateless and store the canonical marker 0.
         data: i === 1 ? spendingPeriodStateToData({ period: 0, accSpend: 0 }) : 0,
       })),
       depositors: [],
     };
+  }
+
+  /** Initial wallet datum: the spender scripts above, no depositors. */
+  walletDatum(allowedRecipients: string[]): WalletDatum {
+    return this.datumForScripts(this.spenderScripts(allowedRecipients));
   }
 
   /** Build the mint (create vault) transaction parts. */
@@ -227,12 +249,16 @@ export class VaultContract {
     networkId: 0 | 1 = 0,
   ): ReturnType<typeof walletMintParts> {
     const script = this.walletScript();
-    const scripts = this.spenderScripts(allowedRecipients);
+    // Only the deployed three scripts are registered and carried in the
+    // datum: registering all five exceeds the max tx size (see
+    // deployedSpenderScripts). The production vault was minted the same
+    // way on Day 1; its on-chain datum holds three spenders.
+    const scripts = this.deployedSpenderScripts(allowedRecipients);
     const parts = walletMintParts({
       script,
       walletTokenName: this.deployment.walletTokenName,
       seedUtxo,
-      datum: this.walletDatum(allowedRecipients),
+      datum: this.datumForScripts(scripts),
       admin: { kind: "key", hash: this.deployment.adminKeyHash },
       registerScripts: scripts,
       networkId,

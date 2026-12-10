@@ -3,6 +3,7 @@ import { walletConfigToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
 import {
+  DEPLOYED_SPENDER_COUNT,
   VAULT_FEE_CAP,
   VAULT_MIN_UTXO_LOVELACE,
   VAULT_PER_TX_CAP,
@@ -102,6 +103,23 @@ describe("Family vault (ContractsLibrary smart_wallet)", () => {
       (p) => typeof p === "object" && p !== null && (p as { kind?: string }).kind === "output",
     ) as { output: { amount: { coin: string } } };
     expect(out.output.amount.coin).toBe(String(VAULT_MIN_UTXO_LOVELACE));
+    // Only the deployed three scripts are registered at mint: all five
+    // build to 18,379 bytes, over the 16,384-byte max tx size (Day 4
+    // inheritance demo mint, 2026-12-10). Registration is a stake
+    // certificate per script (withdraw_zero registerWithdrawalScript).
+    const registrations = flat.filter(
+      (p) => typeof p === "object" && p !== null && (p as { kind?: string }).kind === "certificate",
+    );
+    expect(registrations).toHaveLength(DEPLOYED_SPENDER_COUNT);
+  });
+
+  it("deploys three of the five spender scripts", () => {
+    const v = vault();
+    expect(v.spenderScripts(allowedAddresses())).toHaveLength(5);
+    expect(v.deployedSpenderScripts(allowedAddresses())).toHaveLength(DEPLOYED_SPENDER_COUNT);
+    expect(v.datumForScripts(v.deployedSpenderScripts(allowedAddresses())).spenders).toHaveLength(
+      DEPLOYED_SPENDER_COUNT,
+    );
   });
 
   it("builds spend parts with the M-of-N settings reference", () => {
