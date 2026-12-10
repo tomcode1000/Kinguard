@@ -199,11 +199,17 @@ committed anywhere; `.env.example` holds placeholders only.
 | Child spends 10 ADA to an allowlisted shop | Works — preprod tx `87446ed8…` (same tx; payout to James's preprod address) |
 | Guardian refills a pocket | Works — preprod tx `523153c7…` (block 5513284, +20 ADA, pocket 110 ADA) |
 | Guardian co-signs a large spend | Works — preprod tx `595b8cdb…` (block 5513461, fee 0.303936 ADA): 30 ADA from the child pocket to James's address, pocket 75 ADA after, `spent_today` 45 ADA. Day 2, `docs/runs/2026-12-10-preprod.md`. |
+| Grandma (tier 1) spends, owner-only + co-sign | Works — Day 3: 10 ADA owner-only tx `58bc2375…` (block 5513532), then 30 ADA guardian co-sign tx `d235c2db…` (block 5513534), pocket 10 ADA after, `spent_today` 40 ADA. Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
+| Agent (tier 2) pocket spends | Works — Day 3: create 50 ADA tx `90283e20…` (block 5513535), spend 10 ADA tx `2d759495…` (block 5513536), pocket 40 ADA after. Paid to the deploy wallet (allowlisted); the pocket validator has no recipient allowlist, so this proves the tier-2 pocket spends, not an allowlist check. |
+| Daily cap enforced on chain | Works — Day 3: child pocket refilled +100 ADA, then 50 + 50 + 50 ADA spends (`c924e8fa…`, `c1e9a46a…`, `916f1ae0…`, blocks 5513538/5513540/5513545) took `spent_today` 45 → 195 ADA; a further 10 ADA spend (would reach 205) was rejected by the pre-check and by script evaluation (`Spend[0] failed`, pocket script `73df311d…`), no tx landed. |
+| Freeze + refill + unfreeze (grandma) | Works — Day 3: freeze tx `70987b75…` (block 5513552); spend while frozen rejected by pre-check and by script evaluation; refill +10 ADA while frozen tx `dda87cbc…` (block 5513553); unfreeze tx `4f4ebe9b…` (block 5513554); spend 5 ADA after unfreeze tx `1e8df0c2…` (block 5513555), pocket 15 ADA after. |
+| Pause round 2 blocks spends, then recovery | Works — Day 3: pause apply tx `90c24e65…` (block 5513569), spend while paused rejected by script evaluation (`Spend[1] failed`, pocket script `73df311d…`); unpause apply tx `ac91b1c7…` (block 5513575); spend 5 ADA after unpause tx `5c8c9555…` (block 5513576), child `spent_today` exactly 200 ADA. |
+| Over per-tx cap / zero spend | Revert on chain — Day 3: raw 60 ADA agent spend (cap 50) and raw 0 ADA child spend both rejected by script evaluation (`Spend[0] failed`, pocket script `73df311d…`), no tx landed, no funds moved. |
 | Vault spend over the per-tx limit | Reverts on chain — preprod Day 2: a 550 ADA vault spend to the allowlisted pocket was rejected by script evaluation (`lovelace_spending_limit`, 500 ADA/tx cap), no tx landed, no funds moved. |
 | Vault spend to a non-allowlisted address | Reverts on chain — preprod Day 2: a 5 ADA vault spend to James's address (not on the vault allowlist) was rejected by script evaluation (`full_recipient_allow_list`), no tx landed, no funds moved. |
 | Global freeze blocks spends | Works — preprod: pause applied tx `5b1ed35e…` (block 5513300), spend-while-paused rejected on chain by script evaluation |
 | Pocket freeze is instant | Works — preprod tx `2aef92b4…` (block 5513280); spend-while-frozen rejected; unfreeze tx `044f3667…` |
-| Vault pays the pocket 5 ADA | Works — preprod tx `0fc4e563…` (block 5513357, fee 0.890697 ADA), vault 97 ADA after |
+| Vault pays the pocket 5 ADA | Works — preprod tx `0fc4e563…` (block 5513357, fee 0.890697 ADA), vault 97 ADA after; repeated Day 3, tx `b79a724a…` (block 5513557, fee 0.892986 ADA), vault 407 ADA after |
 | Validators on preprod | See "Preprod deployment" below |
 
 ## Demo script
@@ -246,6 +252,18 @@ spend to pocket `445a606e…` (block 5513468, 5 ADA); vault attacks
 rejected by script evaluation with no tx landing (550 ADA over the
 per-tx limit; 5 ADA to a non-allowlisted address). Final state after
 Day 2: deploy wallet 158.795270 tADA, pocket 85 ADA, vault 592 ADA.
+Day 3 (2026-12-10): grandma pocket `ab7321a4…` (block 5513530, 50
+ADA), agent pocket `90283e20…` (block 5513535, 50 ADA); daily cap
+proven with 3 × 50 ADA child spends (`c924e8fa…`, `c1e9a46a…`,
+`916f1ae0…`) and a 10 ADA over-cap spend rejected by script
+evaluation; grandma freeze `70987b75…` (block 5513552), refill while
+frozen `dda87cbc…`, unfreeze `4f4ebe9b…`; vault to pocket
+`b79a724a…` (block 5513557, 5 ADA); pause round 2 apply `90c24e65…`
+(block 5513569), unpause apply `ac91b1c7…` (block 5513575), recovery
+spend `5c8c9555…` (block 5513576, child `spent_today` exactly 200
+ADA). Final state after Day 3: deploy wallet 101.539291 tADA, pocket
+120 ADA (child 20, grandma 15, agent 70, plus three 5 ADA payouts),
+vault 407 ADA.
 
 Two things the deploy changed in the code, both proven necessary on
 chain (see `docs/runs/2026-12-10-preprod.md` for the full story):
