@@ -337,23 +337,26 @@ const test_member3: VerificationKeyHash =
 const test_stranger: VerificationKeyHash =
   #"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
-/// Preprod genesis: system start 2022-06-01 00:00:00 UTC, 1 s slots.
-const test_system_start: Int = 1_654_041_600_000
+/// Preprod Shelley slot clock (Mesh SLOT_CONFIG_NETWORK, verified
+/// against the live chain: slot 141246742 == 2026-12-10 19:12:22 UTC):
+/// time_ms = 1_655_683_200_000 + slot * 1000, i.e. zeroTime
+/// 2022-06-21 00:00:00 UTC at zeroSlot 86400, 1 s slots.
+const test_system_start: Int = 1_655_683_200_000
 const test_shield_delay: Int = 86_400_000
 const test_cap_raise_delay: Int = 86_400_000
 
 /// Thursday 2026-12-10 19:00 UTC — inside the child curfew, a weekday.
-const test_slot: Int = 142_887_600
+const test_slot: Int = 141_246_000
 /// Same day 23:00 UTC — outside the child curfew.
-const test_slot_night: Int = 142_902_000
+const test_slot_night: Int = 141_260_400
 /// Same day 07:00 UTC — curfew start (inclusive).
-const test_slot_morning: Int = 142_844_400
+const test_slot_morning: Int = 141_202_800
 /// Same day 21:00 UTC — curfew end (exclusive).
-const test_slot_evening: Int = 142_894_800
+const test_slot_evening: Int = 141_253_200
 /// Friday 2026-12-11 10:00 UTC — a weekday morning.
-const test_slot_friday: Int = 142_941_600
+const test_slot_friday: Int = 141_300_000
 /// Saturday 2026-12-12 19:00 UTC — a weekend evening.
-const test_slot_saturday: Int = 143_060_400
+const test_slot_saturday: Int = 141_418_800
 
 const test_pocket = PocketDatum {
   owner: test_owner,
@@ -1345,7 +1348,7 @@ test success_spend_to_pending_recipient_after_delay() {
       1_000_000,
       test_stranger,
     )
-      |> with_slot(142_974_000)
+      |> with_slot(141_332_400)
       |> with_settings(False)
   run_spend_with(pocket, tx)
 }
@@ -1619,7 +1622,7 @@ test success_cap_raise_apply_after_delay() {
       [test_guardian],
       1_000_000,
     )
-      |> with_slot(142_974_000)
+      |> with_slot(141_332_400)
       |> with_settings(False)
   run_action_with(pocket, ApplyCapRaise(60_000_000), tx)
 }
@@ -1646,7 +1649,7 @@ test fail_cap_raise_apply_over_100_ada() fail {
       [test_guardian],
       1_000_000,
     )
-      |> with_slot(142_974_000)
+      |> with_slot(141_332_400)
       |> with_settings(False)
   run_action_with(pocket, ApplyCapRaise(101_000_000), tx)
 }
@@ -1664,7 +1667,7 @@ test fail_cap_raise_apply_without_request() fail {
       [test_guardian],
       1_000_000,
     )
-      |> with_slot(142_974_000)
+      |> with_slot(141_332_400)
       |> with_settings(False)
   run_action(ApplyCapRaise(60_000_000), tx)
 }
