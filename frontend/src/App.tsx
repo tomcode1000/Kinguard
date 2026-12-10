@@ -84,6 +84,8 @@ export default function App() {
   const [newOwner, setNewOwner] = useState("");
   const [newTier, setNewTier] = useState<"0" | "1" | "2">("0");
   const [newAmount, setNewAmount] = useState("100");
+  const [newRecipient, setNewRecipient] = useState("");
+  const [newCap, setNewCap] = useState("60");
 
   const deployment = useMemo(settingsDeployment, []);
   const provider = useMemo(() => {
@@ -232,6 +234,8 @@ export default function App() {
                       tier: Number(newTier) as 0 | 1 | 2,
                       perTxCap: PER_TX_CAP,
                       dailyCap: DAILY_CAP,
+                      allowlist: [newOwner.trim(), guardianKeyHash],
+                      family: [guardianKeyHash],
                     },
                     BigInt(Math.round(Number(newAmount) * 1_000_000)),
                   );
@@ -282,6 +286,21 @@ export default function App() {
                   Left today: {ADA(leftToday)} ADA · per tx max: {ADA(datum.perTxCap)} ADA
                   {datum.frozen ? " · FROZEN" : ""}
                 </p>
+                <p style={{ color: "#94a3b8", margin: "4px 0", fontSize: 13 }}>
+                  Clean spends: {datum.cleanSpends}/10 · Curfew:{" "}
+                  {datum.tier === 0 ? "07:00–21:00 UTC" : datum.tier === 2 ? "Mon–Fri" : "none"}
+                  {datum.pending
+                    ? ` · New recipient unlocks ${new Date(datum.pending.addedAt + 86_400_000).toLocaleString()}`
+                    : ""}
+                </p>
+                <button
+                  style={{ ...bigBtn, background: "#ef4444", color: "#fff", marginBottom: 8 }}
+                  onClick={() =>
+                    run("Panic freeze", () => contract!.guardian.panicFreezePocket(utxo))
+                  }
+                >
+                  Panic freeze — stop my pocket now
+                </button>
                 <input
                   style={inputStyle}
                   placeholder="Pay to address (allowlisted shop/seller)"
@@ -357,6 +376,61 @@ export default function App() {
                     Refill +50
                   </button>
                 </div>
+                <p style={{ color: "#94a3b8", fontSize: 13, margin: "8px 0 4px" }}>
+                  Clean spends: {datum.cleanSpends}/10 · Allowlist: {datum.allowlist.length} ·{" "}
+                  {datum.pending ? "Recipient pending 24h unlock" : "No pending recipient"} ·{" "}
+                  {datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
+                </p>
+                <input
+                  style={inputStyle}
+                  placeholder="New recipient key hash (unlocks in 24h)"
+                  value={newRecipient}
+                  onChange={(e) => setNewRecipient(e.target.value)}
+                />
+                <button
+                  style={{ ...bigBtn, background: "#334155", color: "#f1f5f9", marginBottom: 8 }}
+                  onClick={() =>
+                    run("Add recipient", () =>
+                      contract!.guardian.allowRecipientPocket(utxo, newRecipient.trim()),
+                    )
+                  }
+                >
+                  Add recipient
+                </button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    style={{ ...bigBtn, background: "#334155", color: "#f1f5f9" }}
+                    onClick={() =>
+                      run("Request cap raise", () =>
+                        contract!.guardian.requestCapRaisePocket(utxo),
+                      )
+                    }
+                  >
+                    Request cap raise
+                  </button>
+                  <button
+                    style={{ ...bigBtn, background: "#334155", color: "#f1f5f9" }}
+                    onClick={() =>
+                      run("Apply cap raise", () =>
+                        contract!.guardian.applyCapRaisePocket(
+                          utxo,
+                          Math.round(Number(newCap) * 1_000_000),
+                        ),
+                      )
+                    }
+                  >
+                    Apply {newCap} ADA cap
+                  </button>
+                  <input
+                    style={{ ...inputStyle, width: 90, marginBottom: 0 }}
+                    placeholder="60"
+                    value={newCap}
+                    onChange={(e) => setNewCap(e.target.value)}
+                  />
+                </div>
+                <p style={{ color: "#94a3b8", fontSize: 13 }}>
+                  Large spends (&gt;20 ADA): guardian co-sign, or a 2-of-3 family vote.
+                </p>
               </div>
             );
           })}
