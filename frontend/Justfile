@@ -1,0 +1,17 @@
+# Frontend (Vite + React) — four views against Cardano preprod via Demeter.
+# Part of family-guardian-wallet.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Run the frontend against preprod (one command). Copy .env.example to
+# .env.local and fill in VITE_DEMETER_API_KEY + the Settings deployment first.
+dev: _install
+    npm run dev
+
+# Production build (type-checks + bundles).
+build: _install
+    npm run build
+
+clean:
+    @rm -rf node_modules dist
