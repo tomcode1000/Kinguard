@@ -252,7 +252,7 @@ describe("Guardian pocket off-chain", () => {
     expect(CLEAN_SPENDS_FOR_RAISE).toBe(10);
     expect(SHIELD_DELAY_MS).toBe(86_400_000);
     expect(CAP_RAISE_DELAY_MS).toBe(600_000);
-    expect(SYSTEM_START_MS).toBe(1_654_041_600_000);
+    expect(SYSTEM_START_MS).toBe(1_655_683_200_000);
   });
 
   it.runIf(bundled)("rejects a spend of zero before building", async () => {

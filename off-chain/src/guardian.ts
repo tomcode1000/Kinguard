@@ -59,8 +59,11 @@ export const LARGE_SPEND_THRESHOLD = 20_000_000;
 export const MAX_PER_TX_CAP = 100_000_000;
 /** Clean small spends that earn a cap raise. */
 export const CLEAN_SPENDS_FOR_RAISE = 10;
-/** Preprod genesis: system start 2022-06-01 00:00:00 UTC (Koios /genesis). */
-export const SYSTEM_START_MS = 1_654_041_600_000;
+/// Preprod Shelley slot clock (Mesh SLOT_CONFIG_NETWORK, verified
+/// against the live chain: slot 141246742 == 2026-12-10 19:12:22 UTC):
+/// time_ms = SYSTEM_START_MS + slot * 1000, where SYSTEM_START_MS is
+/// zeroTime 2022-06-21 00:00:00 UTC minus zeroSlot 86400 seconds. */
+export const SYSTEM_START_MS = 1_655_683_200_000;
 /** Scam shield: an added address unlocks after 24h. */
 export const SHIELD_DELAY_MS = 86_400_000;
 /**
