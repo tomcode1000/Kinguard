@@ -2,18 +2,25 @@ import { deserializeDatum, mConStr, mConStr0, serializeData } from "@meshsdk/cor
 import { describe, expect, it } from "vitest";
 
 import {
+  CAP_RAISE_DELAY_MS,
+  CLEAN_SPENDS_FOR_RAISE,
   DAILY_CAP,
   decodePocketDatum,
   findValidator,
   getBundledValidator,
   GuardianContract,
   hasBundledBlueprint,
+  isShieldedPayout,
   LARGE_SPEND_THRESHOLD,
   MAX_FEE,
+  MAX_PER_TX_CAP,
   PER_TX_CAP,
   pocketDatumToData,
   redeemers,
+  SHIELD_DELAY_MS,
+  SYSTEM_START_MS,
   WEEKLY_CAP,
+  withinCurfew,
   type PocketDatum,
   type SettingsRef,
 } from "./guardian.js";
@@ -28,6 +35,7 @@ const SETTINGS: SettingsRef = {
 
 const OWNER = "aa".repeat(28);
 const GUARDIAN = "bb".repeat(28);
+const STRANGER = "ee".repeat(28);
 
 const DATUM: PocketDatum = {
   owner: OWNER,
@@ -37,6 +45,11 @@ const DATUM: PocketDatum = {
   dailyCap: 200_000_000,
   spentToday: 0,
   frozen: false,
+  cleanSpends: 0,
+  allowlist: [OWNER, GUARDIAN],
+  family: [GUARDIAN],
+  pending: null,
+  capRaiseRequestedAt: null,
 };
 
 function offlineContract(): GuardianContract {
@@ -126,8 +139,21 @@ describe("Guardian pocket off-chain", () => {
     expect(decodePocketDatum(cbor)).toEqual(datum);
   });
 
+  it("round-trips a pocket datum with allowlist, family, pending and cap-raise request", () => {
+    const datum: PocketDatum = {
+      ...DATUM,
+      cleanSpends: 9,
+      allowlist: [OWNER, GUARDIAN, STRANGER],
+      family: [GUARDIAN, "cc".repeat(28), "dd".repeat(28)],
+      pending: { hash: STRANGER, addedAt: 1_796_929_200_000 },
+      capRaiseRequestedAt: 1_796_929_200_000,
+    };
+    const cbor = serializeData(pocketDatumToData(datum), "Mesh");
+    expect(decodePocketDatum(cbor)).toEqual(datum);
+  });
+
   it("rejects a datum with the wrong constructor", () => {
-    // Constr 1 with the same 7 fields is not a PocketDatum record.
+    // Constr 1 with the same 12 fields is not a PocketDatum record.
     const cbor = serializeData(
       mConStr(1, [
         DATUM.owner,
@@ -178,33 +204,42 @@ describe("Guardian pocket off-chain", () => {
     );
   });
 
-  it("encodes the four redeemers as constructors 0-3", () => {
-    // Spend=0, Freeze=1, Unfreeze=2, Refill=3 — check via serialised data.
+  it("encodes the eight redeemers as constructors 0-7", () => {
+    // Spend=0, Freeze=1, Unfreeze=2, Refill=3, PanicFreeze=4,
+    // AllowRecipient=5, RequestCapRaise=6, ApplyCapRaise=7.
     const codes = [
       redeemers.spend(),
       redeemers.freeze(),
       redeemers.unfreeze(),
       redeemers.refill(),
+      redeemers.panicFreeze(),
+      redeemers.allowRecipient(STRANGER),
+      redeemers.requestCapRaise(),
+      redeemers.applyCapRaise(60_000_000),
     ].map((d) => serializeData(d, "Mesh"));
-    expect(new Set(codes).size).toBe(4);
+    expect(new Set(codes).size).toBe(8);
   });
 
-  it("encodes each redeemer as its own distinct constr index 0-3", () => {
+  it("encodes each redeemer as its own distinct constr index 0-7", () => {
     const indices = [
       redeemers.spend(),
       redeemers.freeze(),
       redeemers.unfreeze(),
       redeemers.refill(),
+      redeemers.panicFreeze(),
+      redeemers.allowRecipient(STRANGER),
+      redeemers.requestCapRaise(),
+      redeemers.applyCapRaise(60_000_000),
     ].map((d) => {
       const json = deserializeDatum<{ constructor?: number | bigint }>(
         serializeData(d, "Mesh"),
       );
       return Number(json.constructor);
     });
-    expect(indices).toEqual([0, 1, 2, 3]);
+    expect(indices).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it("pins the cap and threshold constants", () => {
+  it("pins the cap, threshold and Day 4 constants", () => {
     expect(PER_TX_CAP).toBe(50_000_000);
     expect(DAILY_CAP).toBe(200_000_000);
     expect(WEEKLY_CAP).toBe(500_000_000);
@@ -213,6 +248,11 @@ describe("Guardian pocket off-chain", () => {
     // execution budgets) is ~2.02 ADA, so a 2 ADA cap makes every real
     // spend fail evaluation. See MAX_FEE in guardian.ts.
     expect(MAX_FEE).toBe(5_000_000);
+    expect(MAX_PER_TX_CAP).toBe(100_000_000);
+    expect(CLEAN_SPENDS_FOR_RAISE).toBe(10);
+    expect(SHIELD_DELAY_MS).toBe(86_400_000);
+    expect(CAP_RAISE_DELAY_MS).toBe(600_000);
+    expect(SYSTEM_START_MS).toBe(1_654_041_600_000);
   });
 
   it.runIf(bundled)("rejects a spend of zero before building", async () => {
@@ -298,5 +338,61 @@ describe("Guardian pocket off-chain", () => {
     await expect(
       contract.spendPocket(utxo as never, "addr_test1qpayout", 10_000_000n),
     ).rejects.toThrow(/frozen/);
+  });
+
+  it("curfew: child spends 07:00-21:00 UTC, agent Mon-Fri, elder any time", () => {
+    // Thursday 2026-12-10 19:00 UTC: inside the child curfew.
+    expect(withinCurfew(0, 1_796_929_200_000)).toBe(true);
+    // Same day 23:00 UTC: past the child curfew.
+    expect(withinCurfew(0, 1_796_943_600_000)).toBe(false);
+    // 07:00 inclusive, 21:00 exclusive.
+    expect(withinCurfew(0, 1_796_886_000_000)).toBe(true);
+    expect(withinCurfew(0, 1_796_936_400_000)).toBe(false);
+    // Agent: Friday 10:00 ok, Saturday 19:00 not.
+    expect(withinCurfew(2, 1_796_983_200_000)).toBe(true);
+    expect(withinCurfew(2, 1_797_102_000_000)).toBe(false);
+    // Elder: any time, including 23:00.
+    expect(withinCurfew(1, 1_796_943_600_000)).toBe(true);
+  });
+
+  it("scam shield: allowlisted ok, pending after 24h ok, stranger not", () => {
+    const now = 1_796_929_200_000; // Thursday 19:00 UTC
+    expect(isShieldedPayout(DATUM, OWNER, now)).toBe(true);
+    expect(isShieldedPayout(DATUM, STRANGER, now)).toBe(false);
+    expect(isShieldedPayout(DATUM, null, now)).toBe(false);
+    const pending = {
+      ...DATUM,
+      pending: { hash: STRANGER, addedAt: now },
+    };
+    expect(isShieldedPayout(pending, STRANGER, now)).toBe(false);
+    expect(isShieldedPayout(pending, STRANGER, now + 86_400_000)).toBe(true);
+    expect(isShieldedPayout(pending, STRANGER, now + 86_400_000 - 1)).toBe(false);
+  });
+
+  it.runIf(bundled)("rejects a cap-raise request with fewer than 10 clean spends", async () => {
+    const contract = offlineContract();
+    const utxo = pocketUtxo({ ...DATUM, cleanSpends: 9 }, 100_000_000);
+    await expect(contract.requestCapRaisePocket(utxo as never)).rejects.toThrow(
+      /needs 10 clean spends/,
+    );
+  });
+
+  it.runIf(bundled)("rejects applying a cap raise with no open request", async () => {
+    const contract = offlineContract();
+    const utxo = pocketUtxo(DATUM, 100_000_000);
+    await expect(
+      contract.applyCapRaisePocket(utxo as never, 60_000_000),
+    ).rejects.toThrow(/No cap-raise request/);
+  });
+
+  it.runIf(bundled)("rejects applying a cap raise over the 100 ADA hard max", async () => {
+    const contract = offlineContract();
+    const utxo = pocketUtxo(
+      { ...DATUM, cleanSpends: 10, capRaiseRequestedAt: 1_796_929_200_000 },
+      100_000_000,
+    );
+    await expect(
+      contract.applyCapRaisePocket(utxo as never, 101_000_000),
+    ).rejects.toThrow(/at most 100000000/);
   });
 });
