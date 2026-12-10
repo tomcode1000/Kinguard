@@ -84,6 +84,15 @@ just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
 
+Test counts (verified 2026-12-10, Day 1): on-chain Aiken **42 checks**,
+off-chain Vitest **63 passed, 1 skipped** (integration, needs a live
+devnet), frontend Vitest **10 passed**. Every rule in
+`on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
+passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
+2 ADA passes / +1 lovelace fails, exactly 20 ADA owner-only passes /
+20 ADA + 1 lovelace fails. See `docs/REFERENCES.md` for sources and
+`BUILD_LOG.md` for the full list.
+
 ## Off-chain: MeshJS
 
 ```bash
@@ -156,7 +165,7 @@ committed anywhere; `.env.example` holds placeholders only.
 | Claim | Proof |
 |---|---|
 | `just build` passes | On-chain Aiken build + off-chain MeshJS build + frontend Vite build, all green (see `BUILD_LOG.md`) |
-| `just test` passes | On-chain: 13 Aiken checks. Off-chain: 20 Vitest checks (8 guardian, 6 vault, 6 settings). Devnet integration: see below |
+| `just test` passes | On-chain: 42 Aiken checks. Off-chain: 63 Vitest checks (guardian 24, vault 15, settings 9, blueprint 2, CLI/node helpers 13) + 1 skipped integration. Frontend: 10 Vitest checks (4 views + large-spend gate). Devnet integration: see below |
 | Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check |
 | Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. The pocket validator itself does NOT check the payout address; a pocket spend to a stranger is not blocked by `guardian_gate` alone. |
 | Agent tries a 100 ADA fee (over 2 ADA fee cap) | Reverts — Aiken fail test + vault `fee_cap` script |
