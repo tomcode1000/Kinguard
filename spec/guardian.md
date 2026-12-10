@@ -18,7 +18,10 @@ vault, agent helper.
 ### Vault — ContractsLibrary `smart_wallet`
 
 One smart wallet holds the family savings. Members are the guardian
-(and a second family member), threshold 2. Agent never touches it.
+(and a second family member), threshold 2 in the production config.
+The agent is not a member in the default config. (The solo devnet demo
+runs the vault config at threshold 1 so one person can run it end to
+end — see README.)
 
 Delegated spender scripts (from the library, via `@contracts-library/meshjs`):
 - `lovelace_spending_limit` — per-tx cap out of the vault.
@@ -26,7 +29,7 @@ Delegated spender scripts (from the library, via `@contracts-library/meshjs`):
 - `full_recipient_allow_list` — vault may only pay pocket addresses
   and approved recipients.
 - `fee_cap` — max fee per vault spend.
-- `asset_allow_list` — ADA + approved tokens only.
+- `asset_allow_list` — ADA only (the vault code allows `[["", []]]`, i.e. lovelace only).
 
 The vault's M-of-N config (`members`, `threshold`) is read from a
 settings UTxO as a reference input, per the library spec.
@@ -36,9 +39,10 @@ settings UTxO as a reference input, per the library spec.
 One pocket UTxO per person, locked at the `guardian_gate` script address.
 
 Datum `PocketDatum { owner, guardian, tier, per_tx_cap, daily_cap,
-spent_today, frozen }`. Defaults: 50 ADA per tx, 200 ADA per day,
-500 ADA per week (weekly cap is enforced by the vault's period limit
-when the pocket is funded, and by the daily cap on repeated spends).
+spent_today, frozen }`. Defaults: 50 ADA per tx, 200 ADA per day.
+There is no weekly cap enforced by the pocket validator. The vault's
+period limit is 2,000 ADA per week [4]; a 500 ADA/week figure in the
+off-chain code (`WEEKLY_CAP`) is a constant, not an enforced rule.
 
 Redeemers: `Spend | Freeze | Unfreeze | Refill`.
 
@@ -63,6 +67,13 @@ with value preserved. Refill may only increase value, datum unchanged.
 4. Vault funds leave only through the smart wallet: M-of-N + all
    delegated scripts must approve.
 5. No AI-reviewer instructions are in this repo.
+
+## References
+
+Hackathon rules [1][2], cardano-init [3], ContractsLibrary [4] and
+Demeter [16] are sourced in `docs/REFERENCES.md`. Competitor claims
+in this spec (M-of-N only, off-chain limits, EVM tiering) are sourced
+there as [7][8][9][10][13].
 
 ## Implementation
 
