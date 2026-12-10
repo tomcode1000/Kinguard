@@ -51,7 +51,10 @@ Spend rules:
   with an apply delay so caps cannot be raised instantly).
 - Pocket must not be frozen.
 - Amount > 0, <= per-tx cap, spent_today + amount <= daily cap.
-- Fee <= max_fee (2 ADA).
+- Fee <= max_fee (5 ADA as deployed on preprod; the Aiken tests
+  parameterise it at 2 ADA. Raised from 2 ADA on 2026-12-10 because
+  Mesh prices the pre-evaluation fee at ~2.02 ADA from placeholder
+  maximum execution budgets — see `docs/runs/2026-12-10-preprod.md`.)
 - Amount <= 20 ADA: owner signs. Amount > 20 ADA: guardian co-signs.
 - Continuation UTxO at the same address, same datum except
   `spent_today` advances by the amount spent.
