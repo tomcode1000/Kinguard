@@ -64,19 +64,39 @@ kinguard/
   spend transactions and five scripts exceed the 16,384-byte maximum
   transaction size (see "Preprod deployment").
 - **Pocket** — own Aiken validator `guardian_gate`
-  (`on-chain/validators/guardian.ak`), one UTxO per person. Datum:
-  `{ owner, guardian, tier, per_tx_cap, daily_cap, spent_today, frozen }`,
+  (`on-chain/validators/guardian.ak`), one UTxO per person. Datum (v3,
+  Day 4): `{ owner, guardian, tier, per_tx_cap, daily_cap, spent_today,
+  frozen, clean_spends, allowlist, family, pending, cap_raise_requested_at }`,
   tier 0 = child, 1 = elderly parent, 2 = agent helper. Spend rules: amount
   > 0, ≤ 50 ADA/tx, `spent_today + amount` ≤ 200 ADA/day, fee ≤ 5 ADA
   (deployed cap — see below),
   pocket not frozen, protocol not paused (Settings reference input). Spends
   ≤ 20 ADA need the owner's signature; over 20 ADA need the guardian to
-  co-sign. Freeze / unfreeze / refill are guardian-only, and freeze is
-  instant. There is no weekly cap enforced by the pocket validator:
+  co-sign, or 2-of-3 family members from the datum's `family` list
+  (Day 4 family vote). Payout rules (Day 4 scam shield): an allowlisted
+  recipient spends normally; a pending recipient unlocks 24h after the
+  guardian adds it; any other payout needs the guardian's live signature.
+  Curfew (Day 4): child spends only 07:00–21:00 UTC, agent spends only
+  Monday–Friday UTC, enforced on the transaction validity interval; the
+  elderly tier has no curfew. Freeze / unfreeze / refill are guardian-only,
+  and freeze is instant — and the pocket owner can panic-freeze their own
+  pocket (Day 4), which only the guardian can unfreeze. Small spends
+  (≤ 20 ADA) count as clean spends; after 10, the guardian can request a
+  cap raise (max 100 ADA/tx) through a delay (Day 4 growing caps). There
+  is no weekly cap enforced by the pocket validator:
   the pocket enforces a per-transaction cap and a daily cap on-chain.
   The vault's period limit is 2,000 ADA per week. A 500 ADA/week
   figure is a TypeScript constant (`WEEKLY_CAP` in `guardian.ts`) that
   is not enforced in `spendPocket` — do not cite it as an on-chain rule.
+- **Inheritance** — a second Settings instance (`off-chain/src/inheritance.ts`)
+  holds `{ heir, guardianLastSeen, claimableAfter }`. If the guardian is
+  quiet for 90 days, the heir can claim the vault after a 30-day wait (the
+  vault config's apply delay; 10 minutes in the demo), and any family
+  member can veto during the wait by overwriting the pending proposal.
+  Proven on preprod on a dedicated demo vault (Day 4). Honest limit: the
+  claim proposal is signed by the config admin key in the demo — the heir
+  cannot propose with the current auth model; a production claim needs an
+  inheritance-aware config auth validator (not built).
 - **Settings** — ContractsLibrary `settings/`. One instance holds
   `pause_protocol` (the global freeze every pocket spend reads); the vault's
   config is a second Settings instance holding `WalletConfig`. Changes are
@@ -91,14 +111,16 @@ just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
 
-Test counts (verified 2026-12-10, Day 1): on-chain Aiken **42 checks**,
-off-chain Vitest **63 passed, 1 skipped** (integration, needs a live
+Test counts (verified 2026-12-10, Day 4): on-chain Aiken **71 checks**,
+off-chain Vitest **77 passed, 1 skipped** (integration, needs a live
 devnet), frontend Vitest **10 passed**. Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
 2 ADA passes / +1 lovelace fails (Aiken parameter test — the deployed
 cap is 5 ADA, see "Preprod deployment"), exactly 20 ADA owner-only passes /
-20 ADA + 1 lovelace fails. See `docs/REFERENCES.md` for sources and
+20 ADA + 1 lovelace fails. Day 4 added 28 Aiken checks and 14 off-chain
+checks (panic freeze, scam shield, curfew, growing caps, family vote,
+inheritance register). See `docs/REFERENCES.md` for sources and
 `BUILD_LOG.md` for the full list.
 
 ## Off-chain: MeshJS
@@ -189,18 +211,23 @@ committed anywhere; `.env.example` holds placeholders only.
 | Claim | Proof |
 |---|---|
 | `just build` passes | On-chain Aiken build + off-chain MeshJS build + frontend Vite build, all green (see `BUILD_LOG.md`) |
-| `just test` passes | On-chain: 42 Aiken checks. Off-chain: 63 Vitest checks (guardian 24, vault 15, settings 9, blueprint 2, CLI/node helpers 13) + 1 skipped integration. Frontend: 10 Vitest checks (4 views + large-spend gate). Devnet integration: see below |
+| `just test` passes | On-chain: 71 Aiken checks. Off-chain: 77 Vitest checks (guardian 30, vault 16, settings 9, blueprint 2, CLI/node helpers 13, inheritance 7) + 1 skipped integration. Frontend: 10 Vitest checks (4 views + large-spend gate). Devnet integration: see below |
 | Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check + preprod build rejection (`docs/runs/2026-12-10-preprod.md`) |
-| Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. Proven on preprod Day 2: a 5 ADA vault spend to a non-allowlisted address was rejected by script evaluation, no tx landed. The pocket validator itself does NOT check the payout address; a pocket spend to a stranger is not blocked by `guardian_gate` alone. |
+| Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. Proven on preprod Day 2: a 5 ADA vault spend to a non-allowlisted address was rejected by script evaluation, no tx landed. The pocket validator (v3) also checks the payout address now — see the scam-shield row below. |
 | Agent tries a 100 ADA fee (over 5 ADA fee cap) | Reverts — Aiken fail test (2 ADA parameter). The deployed pocket cap is 5 ADA; preprod spends paid ~0.30 ADA. |
-| Child tries a stranger address | Not blocked by the pocket validator alone (see above). Blocked when funds come from the vault, whose allowlist applies. |
+| Child tries a stranger address | Reverts at the pocket (v3 scam shield) — Day 4: an owner-only spend to a stranger was rejected by script evaluation (`Spend[0] failed`, pocket script `a815c4a4…`), no tx landed; the same 5 ADA with guardian co-sign landed as tx `67ced4a7…`. A newly added recipient unlocks only after 24h — a spend before that was rejected by script evaluation. |
+| Panic freeze | Works — Day 4: owner panic-freeze tx `68f84373…`, pocket `frozen: true`; spend while frozen rejected by script evaluation; guardian unfreeze tx `b71a0543…`; spend 5 ADA after unfreeze tx `a9b4a4ad…`. |
+| Curfew | Works — Day 4: child spend at 23:00 UTC and agent spend on Saturday both rejected by script evaluation (`Spend[0]` / `Spend[1] failed`, pocket script `a815c4a4…`); agent weekday spend 5 ADA tx `c977ab09…`; grandma 23:00 spend 5 ADA tx `5665e37d…` (elder tier has no curfew). |
+| Growing caps | Works — Day 4: 10 × 5 ADA clean spends, cap-raise request tx `8025ac5d…`, apply before the delay rejected by script evaluation, apply after the delay tx `be39569b…` (cap 50 → 60 ADA, clean spends reset), refill +50 ADA tx `64afd46d…`, spend 55 ADA under the new cap tx `77f99f8e…` (over the old 50 ADA cap). Hard max 100 ADA/tx. |
+| Family vote (2-of-3) | Works — Day 4: large spend with one family vote rejected by script evaluation (`Spend[1] failed`, pocket script `a815c4a4…`); 30 ADA spend with 2-of-3 family vote tx `1dd851e4…`. Pocket level — the vault config stays 1-of-1 (see Limitations). Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
+| Inheritance | Works — Day 4, on a dedicated demo vault: register launch tx `d72c58b0…` (heir `64448317…`, lastSeen 2026-12-10, claimable after 90 days); backdate to 91 days without a heartbeat applied tx `f894f67f…` (claimable now: true); demo vault mint tx `22f709e0…`; claim proposed tx `51d47845…`; veto tx `c743e97a…` (pending overwritten to guardian + member3, claim never applied); claim re-proposed tx `42763566…`; claim applied tx `e18796b1…` (current members [`64448317`]); heir spend 5 ADA tx `16434e7c…`. Production timers are 90-day inactivity + 30-day wait; the demo wait is 10 minutes. Honest limit: the claim proposal is admin-signed in the demo, not heir-signed (see Limitations). |
 | Large spend without guardian co-sign | Reverts — Aiken fail test (30 ADA, owner only) |
 | Agent spends 10 tADA to an allowlisted seller | Works — preprod tx `87446ed8…` (block 5513279, fee 0.303462 ADA) |
 | Child spends 10 ADA to an allowlisted shop | Works — preprod tx `87446ed8…` (same tx; payout to James's preprod address) |
 | Guardian refills a pocket | Works — preprod tx `523153c7…` (block 5513284, +20 ADA, pocket 110 ADA) |
 | Guardian co-signs a large spend | Works — preprod tx `595b8cdb…` (block 5513461, fee 0.303936 ADA): 30 ADA from the child pocket to James's address, pocket 75 ADA after, `spent_today` 45 ADA. Day 2, `docs/runs/2026-12-10-preprod.md`. |
 | Grandma (tier 1) spends, owner-only + co-sign | Works — Day 3: 10 ADA owner-only tx `58bc2375…` (block 5513532), then 30 ADA guardian co-sign tx `d235c2db…` (block 5513534), pocket 10 ADA after, `spent_today` 40 ADA. Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
-| Agent (tier 2) pocket spends | Works — Day 3: create 50 ADA tx `90283e20…` (block 5513535), spend 10 ADA tx `2d759495…` (block 5513536), pocket 40 ADA after. Paid to the deploy wallet (allowlisted); the pocket validator has no recipient allowlist, so this proves the tier-2 pocket spends, not an allowlist check. |
+| Agent (tier 2) pocket spends | Works — Day 3: create 50 ADA tx `90283e20…` (block 5513535), spend 10 ADA tx `2d759495…` (block 5513536), pocket 40 ADA after. Paid to the deploy wallet (allowlisted); the v1 pocket validator has no recipient allowlist, so this proves the tier-2 pocket spends, not an allowlist check. The v3 validator (Day 4) does check the payout address — see the scam-shield row above. |
 | Daily cap enforced on chain | Works — Day 3: child pocket refilled +100 ADA, then 50 + 50 + 50 ADA spends (`c924e8fa…`, `c1e9a46a…`, `916f1ae0…`, blocks 5513538/5513540/5513545) took `spent_today` 45 → 195 ADA; a further 10 ADA spend (would reach 205) was rejected by the pre-check and by script evaluation (`Spend[0] failed`, pocket script `73df311d…`), no tx landed. |
 | Freeze + refill + unfreeze (grandma) | Works — Day 3: freeze tx `70987b75…` (block 5513552); spend while frozen rejected by pre-check and by script evaluation; refill +10 ADA while frozen tx `dda87cbc…` (block 5513553); unfreeze tx `4f4ebe9b…` (block 5513554); spend 5 ADA after unfreeze tx `1e8df0c2…` (block 5513555), pocket 15 ADA after. |
 | Pause round 2 blocks spends, then recovery | Works — Day 3: pause apply tx `90c24e65…` (block 5513569), spend while paused rejected by script evaluation (`Spend[1] failed`, pocket script `73df311d…`); unpause apply tx `ac91b1c7…` (block 5513575); spend 5 ADA after unpause tx `5c8c9555…` (block 5513576), child `spent_today` exactly 200 ADA. |
@@ -216,12 +243,12 @@ committed anywhere; `.env.example` holds placeholders only.
 
 1. Guardian creates the wallet and a child pocket: 100 ADA, 50 ADA/tx, 200 ADA/day.
 2. **Child buys lunch:** spends 10 ADA to the allowlisted school shop. Works.
-3. **Child tries a stranger:** spends 10 ADA to an unknown address. This is a known gap — the pocket validator does not check the payout address (see Limitations below). It is blocked only if the money is still in the vault, whose allowlist applies.
+3. **Child tries a stranger:** spends 10 ADA to an unknown address. The v3 scam shield blocks it — owner-only stranger spends are rejected by script evaluation; the same spend with guardian co-sign works, and a recipient the guardian adds unlocks after 24h.
 4. **Agent pays the light bill:** spends 10 tADA to the allowlisted utility. Works.
 5. **Agent tries 500 ADA:** over the per-tx cap. Reverts.
-6. **Grandma gets a scam call:** the "grandson" asks for 100 ADA to a new address. It cannot complete without family co-sign — 100 ADA is over the 20 ADA large-spend threshold, so the guardian must sign — and the vault allowlist would also block a new address.
-7. **Guardian approves a large spend:** co-signs 30 ADA for the child's school fees. Works.
-8. **Guardian freezes the child pocket** from the dashboard. Instant. Unfreezes it after.
+6. **Grandma gets a scam call:** the "grandson" asks for 100 ADA to a new address. It cannot complete without family co-sign — 100 ADA is over the 20 ADA large-spend threshold, so the guardian must sign — and the address is not on the pocket allowlist, so the shield blocks an owner-only spend.
+7. **Guardian approves a large spend:** co-signs 30 ADA for the child's school fees. Works. (Or two of three family members approve instead — Day 4 family vote.)
+8. **Guardian freezes the child pocket** from the dashboard. Instant. Unfreezes it after. The child can also panic-freeze their own pocket; only the guardian can unfreeze it.
 
 ## Preprod deployment
 
@@ -235,6 +262,10 @@ transaction proofs in [`docs/runs/2026-12-10-preprod.md`](docs/runs/2026-12-10-p
 | Vault `smart_wallet` | Script hash `6093fd49c7aab3c705599c319399db09397aea4f9b9f27332b379572`, address `addr_test1wpsf8l2fc74t83c9txwrryuemvynj7h2f7de7fen9vme2ussxp2kk`, token `66616d696c792d7661756c74` ("family-vault") |
 | Vault config Settings | Policy `fa43f5225298983c7214505d428e8618f9e95df45e60960afd70d833`, token `73657474696e6773`, address `addr_test1wray8afz22vfs0rjz3g96s5wscv0n62a730xp9s2l4cdsvcut3tlu` |
 | Deployed vault spenders (3 of 5) | `lovelace_spending_limit` `d513e1d36750f575ba27ba7628bdd73d5f0ab0e05582add3db64f46d`, `lovelace_spending_period_limit` `ba65eb220ed4b1385576422fb10666cfc807bd05154e8d799b2dbd8f`, `full_recipient_allow_list` `871f2730e145d4a6cf295ec1e250552a73278c742755d94294287d4e` |
+| Pocket validator `guardian_gate` v3 (Day 4) | Script hash `a815c4a49af5f5f35820a9bd573e8181e6a30e03243abb32903801ed`, address `addr_test1wz5pt39ynt6ltu6cyz5m64e7sxq7dgcwqvjr4wejjquqrmg7rphfa` — panic freeze, scam shield, curfew, growing caps, family vote. The v1 script above is history; v3 pockets are fresh. |
+| Inheritance register (Day 4) | Address `addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2`, launch tx `d72c58b0…`, heir `64448317…` (see `off-chain/inheritance.json`) |
+| Demo vault config (Day 4) | Address `addr_test1wz64q68j3lwz58g9x40qyelq9us0zq8lwljs6tllefchksgrt4d70`, launch tx `67e86380…`, apply delay 600,000 ms (10 min demo; production 30 days) |
+| Demo vault (Day 4 inheritance) | Address `addr_test1wz9cvgmlsfx2z80ulecvrvfxug6j59pgkwsl9rnj5k7rfpsehhj03`, mint tx `22f709e0…`, token `66616d696c792d7661756c742d64656d6f` ("family-vault-demo"), 3 scripts like production |
 
 Key transactions (preprod): Settings launch `677fdf31…` (block 5513243);
 pocket create `a85ec422…` (block 5513278, 100 ADA); 10 ADA spend
@@ -264,6 +295,29 @@ spend `5c8c9555…` (block 5513576, child `spent_today` exactly 200
 ADA). Final state after Day 3: deploy wallet 101.539291 tADA, pocket
 120 ADA (child 20, grandma 15, agent 70, plus three 5 ADA payouts),
 vault 407 ADA.
+Day 4 (2026-12-10, v3 pockets at
+`addr_test1wz5pt39ynt6ltu6cyz5m64e7sxq7dgcwqvjr4wejjquqrmg7rphfa`):
+panic freeze `68f84373…`, spend-while-frozen rejected by script
+evaluation, unfreeze `b71a0543…`, spend after unfreeze `a9b4a4ad…`;
+child 23:00 and agent Saturday spends rejected by script evaluation,
+agent weekday spend `c977ab09…`, grandma 23:00 spend `5665e37d…`;
+owner-only stranger spend rejected by script evaluation, guardian
+co-sign stranger spend `67ced4a7…`, allow-recipient `4df0fa6b…`,
+spend before 24h rejected by script evaluation; one-vote large spend
+rejected by script evaluation, 2-of-3 family-vote spend `1dd851e4…`
+(30 ADA); 10 × 5 ADA clean spends, cap-raise request `8025ac5d…`,
+early apply rejected by script evaluation, apply `be39569b…` (cap
+50 → 60 ADA), refill `64afd46d…` (+50 ADA), spend 55 ADA `77f99f8e…`;
+inheritance on the demo vault — register `d72c58b0…`, backdate apply
+`f894f67f…`, demo config `67e86380…`, demo vault mint `22f709e0…`,
+claim `51d47845…`, veto `c743e97a…`, claim again `42763566…`, claim
+applied `e18796b1…`, heir spend `16434e7c…` (5 ADA). Final state
+after Day 4 (verified via Koios): deploy wallet 7.747521 tADA, v3
+pockets 55 ADA (child 5, cap 5, agent 15, grandma 15, shield 15),
+main vault 10 ADA, demo vault 17 ADA, James's wallet 9,394.831243
+tADA, v1 pockets 120 ADA (leftover), v2 pockets 160 ADA
+(unspendable under the v2 script — see the run file for the
+validity-range time bug it found).
 
 Two things the deploy changed in the code, both proven necessary on
 chain (see `docs/runs/2026-12-10-preprod.md` for the full story):
@@ -314,12 +368,26 @@ one orphaned vault-config Settings UTxO holds 1.5 tADA at
 
 ## Limitations — known gaps, stated honestly
 
-- **Pocket has no recipient allowlist.** `guardian_gate` checks caps,
-  fee, freeze, pause and signers, but not the payout address. The
-  allowlist lives in the vault (`full_recipient_allow_list`), so it
-  protects money still in the vault, not money already in a pocket.
-  Adding a pocket allowlist is the highest-priority follow-up.
-- **No weekly cap in the pocket.** See Architecture above.
+- **No weekly cap in the pocket.** See Architecture above. The
+  pocket recipient allowlist, by contrast, IS enforced on-chain
+  since validator v3 (Day 4 scam shield) — the bullet that used to
+  sit here is closed.
+- **Family vote is pocket-level, not vault-level.** The deployed
+  vault config is 1-of-1 (solo demo key); large spends can be
+  approved by 2-of-3 family members at the pocket, but the vault
+  itself has no 2-of-3 threshold. Owner and guardian are the same
+  deploy key in this demo.
+- **Inheritance claim is admin-signed, not heir-signed.** The
+  library's Settings auth is a single key, so the demo claim
+  proposal is signed by the config admin key (the guardian's key).
+  A production claim needs an inheritance-aware config auth
+  validator (not built). The production vault config also has
+  applyDelay 0, so the 30-day claim wait lives on the demo vault
+  config only; switching production to such a config is a vault
+  redeploy.
+- **Scam-shield success after 24h is Aiken-proven only.** The
+  rejection before 24h is proven on chain (Day 4); the spend after
+  the delay was not waited out on preprod.
 - **Devnet end-to-end test has not run on this VM** (Yaci DevKit
   blocked — see `BUILD_LOG.md`). Evidence is Aiken checks +
   off-chain unit tests + the written integration test, not a live
@@ -329,6 +397,13 @@ one orphaned vault-config Settings UTxO holds 1.5 tADA at
   `asset_allow_list` omitted — five scripts exceed the 16,384-byte
   maximum transaction size when attached; see "Preprod deployment").
 - **ContractsLibrary is pre-release and unaudited** [4].
+- **CIP-30 provider injection is not built.** The Chrome extension
+  wrapper (`extension/`) reuses the web app UI, but there is no
+  `window.cardano.kinguard` for other dApps yet, and in-popup wallet
+  connect does not work — see `extension/README.md`.
+- **Deploy wallet is nearly empty after Day 4** (7.75 tADA). No
+  further preprod spending is planned from it; a new run would need
+  a fresh top-up (the main vault holds 10 ADA).
 
 ## References
 
@@ -358,9 +433,15 @@ cardano-init scaffold this project was generated from.
 ## What is not built (yet)
 
 - Per-signer custom validator rule (different caps per signer, not just per
-  pocket) — stretch goal, Day 2 green only.
-- Chore rewards (+10 ADA on completion), 2-of-3 guardian recovery /
-  inheritance after inactivity, scam denylist — stretch goals.
+  pocket) — stretch goal.
+- Pocket weekly cap on-chain (the vault period limit is 2,000 ADA/week;
+  the pocket enforces per-tx and daily caps only).
+- Chore rewards (+10 ADA on completion), scam denylist — stretch goals.
+- CIP-30 provider injection (`window.cardano.kinguard`) so other dApps
+  can connect to KinGuard; in-popup wallet connect in the extension.
+- Inheritance-aware vault-config auth so the heir (not the admin key)
+  can propose the claim; and switching the production vault config to
+  a 30-day apply delay.
 - The vault's 2-of-2 co-sign is enforced on-chain when the config threshold
-  is 2; the solo devnet demo runs the vault config at threshold 1 so one
-  person can run it end to end.
+  is 2; the solo demo runs the vault config at threshold 1 so one
+  person can run it end to end. (Family vote exists at the pocket level.)
