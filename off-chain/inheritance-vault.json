@@ -1,0 +1,16 @@
+{
+  "seedUtxo": {
+    "txHash": "67e863806ffd56c807b19476698cc77aa0f6353271ca98a4dbafdab158cf18f7",
+    "outputIndex": 1
+  },
+  "configDeployment": {
+    "seedUtxo": {
+      "txHash": "f894f67f4e74f026396364886174bcf031d01fe59a721cfe40663e26c3f4f5d1",
+      "outputIndex": 1
+    },
+    "authKeyHash": "4d5ed6f1886f1327a19926f0200c6fd3c45b8a3f3a64e0495b72fce4",
+    "applyDelay": 600000
+  },
+  "walletTokenName": "66616d696c792d7661756c742d64656d6f",
+  "adminKeyHash": "4d5ed6f1886f1327a19926f0200c6fd3c45b8a3f3a64e0495b72fce4"
+}

@@ -307,3 +307,89 @@ addresses and policy IDs in README "Preprod deployment".
 - Final state after Day 2: deploy wallet 158.795270 tADA, pocket
   85 ADA, vault 592 ADA. Full proofs in
   `docs/runs/2026-12-10-preprod.md` (Day 2 section).
+
+## Day 4 — plot-twist features (2026-12-10 evening)
+
+Six features, each with Aiken success + fail tests, off-chain
+pre-checks, a preprod success tx and a preprod rejection tx (full
+proofs in `docs/runs/2026-12-10-preprod.md`, "Day 4" section):
+
+1. **Panic freeze** — pocket owner freezes their own pocket;
+   only the guardian unfreezes. Preprod: freeze `68f84373…`,
+   spend-while-frozen rejected by script evaluation, unfreeze
+   `b71a0543…`, spend 5 ADA after `a9b4a4ad…`.
+2. **Scam shield** — pocket datum carries an allowlist; payouts to
+   a pending recipient unlock 24h after the guardian adds them;
+   any other payout needs the guardian's live signature. Preprod:
+   owner-only stranger spend rejected by script evaluation,
+   guardian co-sign stranger spend `67ced4a7…`, allow-recipient
+   `4df0fa6b…`, spend before 24h rejected by script evaluation.
+   Success after 24h is Aiken-proven only.
+3. **Curfew** — child 07:00–21:00 UTC, agent Mon–Fri UTC, on the
+   transaction validity interval; elder tier exempt. Preprod:
+   child 23:00 and agent Saturday spends rejected by script
+   evaluation; agent weekday spend `c977ab09…`, grandma 23:00
+   spend `5665e37d…`.
+4. **Inheritance** — Settings register `{ heir, guardianLastSeen,
+   claimableAfter }`; 90-day inactivity, 30-day claim wait (10 min
+   demo), veto by overwriting the pending proposal. Proven on a
+   dedicated demo vault: register `d72c58b0…`, backdate apply
+   `f894f67f…`, demo config `67e86380…`, demo vault mint `22f709e0…`,
+   claim `51d47845…`, veto `c743e97a…`, claim again `42763566…`,
+   claim applied `e18796b1…`, heir spend 5 ADA `16434e7c…`.
+   Honest limit: the claim proposal is admin-signed in the demo,
+   not heir-signed.
+5. **Growing caps** — 10 clean small spends (≤ 20 ADA) let the
+   guardian request a raise, max 100 ADA/tx, through a delay.
+   Preprod: 10 × 5 ADA spends, request `8025ac5d…`, early apply
+   rejected by script evaluation, apply `be39569b…` (cap 50 → 60
+   ADA), refill `64afd46d…`, spend 55 ADA `77f99f8e…`.
+6. **Family vote** — large spends by 2-of-3 family members in the
+   pocket datum (pocket level; vault config stays 1-of-1). Preprod:
+   one-vote spend rejected by script evaluation, 2-of-3 spend of
+   30 ADA `1dd851e4…`.
+
+Pocket validator v3 (`a815c4a4…` at
+`addr_test1wz5pt39ynt6ltu6cyz5m64e7sxq7dgcwqvjr4wejjquqrmg7rphfa`),
+12-field datum, 8 actions, 5 parameters. Two real bugs found and
+fixed on the way (no test weakened):
+
+- **Validity range is POSIX time, not slots.** The v2 validator
+  treated the validity bound as a slot and computed
+  `system_start_ms + slot * 1000`, giving a wrong hour; spends
+  passed/failed near-randomly. The ledger converts the slot range
+  to POSIX ms before the script sees it, and the Aiken tests passed
+  because the harness passes raw slot numbers as bounds — the two
+  errors cancelled. Fixed in `9ce9eb5`: the validator reads the
+  bound directly as ms; `system_start_ms` parameter removed.
+  Regression test: a noon-next-day window. The five v2 pockets
+  (160 ADA) are unspendable under the old script — testnet
+  leftovers.
+- **Preprod Shelley slot clock.** Zero time is 1655769600000
+  (2022-06-21), zero slot 86400, slot length 1s — not the
+  1654041600 systemStart the v2 code assumed. Fixed in `cf48e24`.
+- **Inheritance run fixes** (`47c0fdc`, `d86dd1e`): the register
+  needs 2,000,000 lovelace min-UTxO (the library's 1,500,000
+  default is below the 1,611,940 the pending-proposal datum needs);
+  `mintParts` registers only the deployed three spender scripts
+  (five scripts = 18,379 bytes > 16,384 max tx size) and raises the
+  wallet output to 2,000,000 lovelace.
+
+Frontend: panic-freeze button in the owner views, clean-spends /
+curfew / allowlist / pending-recipient status, guardian
+add-recipient and request/apply cap-raise controls, family-vote
+note, inheritance panel in the guardian view. Chrome extension
+wrapper in `extension/` (Manifest V3, popup 360×600, reuses the
+React app; `build.sh` copies the frontend build). Honest limits:
+in-popup wallet connect does not work yet and there is no CIP-30
+provider (`window.cardano.kinguard`) yet — next step, see
+`extension/README.md`. The extension was not loaded in a real
+Chrome on this VM.
+
+Tests after Day 4: Aiken 71 checks, 0 errors; off-chain Vitest 77
+passed, 1 skipped; frontend Vitest 10 passed; `just build` PASS.
+Final state (Koios): deploy wallet 7.747521 tADA (below the ~20
+tADA floor — Day 4 proofs are done, no further spending planned),
+v3 pockets 55 ADA, main vault 10 ADA, demo vault 17 ADA, James's
+wallet 9,394.831243 tADA, v1 pockets 120 ADA (leftover), v2 pockets
+160 ADA (leftover).
