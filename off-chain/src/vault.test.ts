@@ -1,7 +1,17 @@
 import { resolveScriptHash } from "@meshsdk/core";
+import { walletConfigToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
-import { VaultContract, vaultConfigAddress, type VaultDeployment } from "./vault.js";
+import {
+  VAULT_FEE_CAP,
+  VAULT_PER_TX_CAP,
+  VAULT_TOKEN_NAME,
+  VAULT_WEEKLY_CAP,
+  VaultContract,
+  vaultConfigAddress,
+  vaultConfigDatum,
+  type VaultDeployment,
+} from "./vault.js";
 
 const ZERO_HASH = "00".repeat(28);
 const GUARDIAN = "aa".repeat(28);
@@ -99,6 +109,87 @@ describe("Family vault (ContractsLibrary smart_wallet)", () => {
       signers: [GUARDIAN, MEMBER],
       spenderScripts: v.spenderScripts(allowed),
     });
+    expect(parts.length).toBeGreaterThan(0);
+  });
+
+  it("pins the vault cap constants and the vault token name", () => {
+    expect(VAULT_PER_TX_CAP).toBe(500_000_000);
+    expect(VAULT_WEEKLY_CAP).toBe(2_000_000_000);
+    expect(VAULT_FEE_CAP).toBe(2_000_000);
+    expect(VAULT_TOKEN_NAME).toBe(Buffer.from("family-vault", "utf8").toString("hex"));
+  });
+
+  it("vaultConfigDatum round-trips the members and threshold", () => {
+    const datum = vaultConfigDatum(CONFIG);
+    expect(datum.current).toEqual(walletConfigToData(CONFIG));
+    expect(datum.next).toBeNull();
+    expect(datum.nextApply).toBeNull();
+    // A different threshold is a different config datum.
+    expect(vaultConfigDatum({ ...CONFIG, threshold: 1 }).current).not.toEqual(
+      datum.current,
+    );
+  });
+
+  it("vaultConfigAddress is mainnet with networkId 1, testnet with 0", () => {
+    expect(vaultConfigAddress(DEPLOYMENT, 1).startsWith("addr1")).toBe(true);
+    expect(vaultConfigAddress(DEPLOYMENT, 0).startsWith("addr_test")).toBe(true);
+  });
+
+  it("builds five spender scripts even with an empty allowlist", () => {
+    const v = vault();
+    const scripts = v.spenderScripts([]);
+    expect(scripts).toHaveLength(5);
+    const hashes = scripts.map((s) => resolveScriptHash(s.code, s.version));
+    expect(new Set(hashes).size).toBe(5);
+  });
+
+  it("changing the allowlist changes only the allowlist script hash", () => {
+    const v = vault();
+    const one = v.walletDatum([allowedAddresses()[0]!]);
+    const two = v.walletDatum(allowedAddresses());
+    expect(one.spenders).toHaveLength(5);
+    expect(two.spenders).toHaveLength(5);
+    // Index 2 is the full-recipient allowlist script; the other four are
+    // parameterised by the vault alone and must not move.
+    for (const i of [0, 1, 3, 4]) {
+      expect(two.spenders[i]!.scriptHash).toBe(one.spenders[i]!.scriptHash);
+    }
+    expect(two.spenders[2]!.scriptHash).not.toBe(one.spenders[2]!.scriptHash);
+  });
+
+  it("mintParts throws on a non-key-locked (script) seed UTxO", () => {
+    const v = vault();
+    // The seed UTxO must be spendable by key; the vault's own script
+    // address is not.
+    expect(() =>
+      v.mintParts(mockUtxo(v.vaultAddress()) as never, allowedAddresses()),
+    ).toThrow(/not by a key/);
+  });
+
+  it("builds deposit parts", () => {
+    const v = vault();
+    const parts = v.depositParts({
+      walletUtxo: mockUtxo() as never,
+      datum: v.walletDatum(allowedAddresses()),
+      deposit: [{ unit: "lovelace", quantity: "10000000" }],
+    });
+    expect(parts.length).toBeGreaterThan(0);
+  });
+
+  it("builds update-permissions parts with a new datum", () => {
+    const v = vault();
+    const allowed = allowedAddresses();
+    const newDatum = v.walletDatum([allowed[0]!]);
+    const parts = v.updatePermissionsParts({
+      walletUtxo: mockUtxo() as never,
+      newDatum,
+    });
+    expect(parts.length).toBeGreaterThan(0);
+  });
+
+  it("builds close parts", () => {
+    const v = vault();
+    const parts = v.closeParts({ walletUtxo: mockUtxo() as never });
     expect(parts.length).toBeGreaterThan(0);
   });
 
