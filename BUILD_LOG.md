@@ -1,4 +1,4 @@
-# Family Guardian Wallet — Build log
+# KinGuard — Build log
 
 ## 2026-12-10, Day 1
 
@@ -226,3 +226,7 @@
   not exist yet (do not push until James creates the empty public
   repo); pocket allowlist and pocket weekly cap are unbuilt
   follow-ups, listed in README Limitations.
+
+## 2026-12-10, Rebrand to KinGuard
+
+- Product renamed Family Guardian Wallet -> KinGuard; repo https://github.com/tomcode1000/Kinguard.git (public, empty, created before first push). No story, feature, cap, or validator change — user-facing names and package names only (`kinguard-off-chain`, `kinguard-frontend`).

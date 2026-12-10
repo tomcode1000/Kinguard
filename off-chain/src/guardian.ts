@@ -22,7 +22,7 @@ import { TxBuilder as MeshTxBuilder } from "@meshsdk/core";
 import { bundledBlueprint } from "./blueprint.generated.js";
 
 /**
- * Family Guardian Wallet — pocket contract (own Aiken validator
+ * KinGuard — pocket contract (own Aiken validator
  * `guardian_gate`, see on-chain/validators/guardian.ak).
  *
  * A pocket is one UTxO per person, locked at the guardian_gate address.

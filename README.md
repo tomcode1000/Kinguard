@@ -1,4 +1,6 @@
-# Family Guardian Wallet
+# KinGuard
+
+A family guardian wallet for child, elderly parent, guardian and agent pockets.
 
 **Kids will use crypto behind your back. Give them a pocket you can see.**
 
@@ -34,7 +36,7 @@ there too — see [17].
 ## Architecture
 
 ```
-family-guardian-wallet/
+kinguard/
 ├── Justfile                    # Task orchestration
 ├── on-chain/                   # Aiken — guardian_gate pocket validator
 ├── off-chain/                  # MeshJS — pocket + vault + Settings bindings

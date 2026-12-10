@@ -1,6 +1,6 @@
 # Protocol specification
 
-This folder holds the **specification** of family-guardian-wallet: what the protocol
+This folder holds the **specification** of kinguard: what the protocol
 does and why it is safe, written as plain text (Markdown) for people to read.
 Nothing in it is executed or built.
 
@@ -21,6 +21,6 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`guardian.md`](guardian.md): the Family Guardian Wallet — vault
+- [`guardian.md`](guardian.md): the KinGuard — vault
   (ContractsLibrary smart_wallet), pockets (`guardian_gate`), and the Settings
   instances that gate them.

@@ -1,7 +1,7 @@
 {
   "preamble": {
-    "title": "family-guardian-wallet/on-chain",
-    "description": "On-chain validators for family-guardian-wallet",
+    "title": "kinguard/on-chain",
+    "description": "On-chain validators for kinguard",
     "version": "0.0.0",
     "plutusVersion": "v3",
     "compiler": {
