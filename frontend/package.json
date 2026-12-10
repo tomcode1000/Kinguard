@@ -6,21 +6,25 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
-  "description": "Family Guardian Wallet frontend — four views (guardian, child, grandma, agent) against Cardano preprod via Demeter",
+  "description": "Family Guardian Wallet frontend \u2014 four views (guardian, child, grandma, agent) against Cardano preprod via Demeter",
   "devDependencies": {
+    "@testing-library/react": "^16.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.0.0",
+    "jsdom": "^25.0.0",
     "typescript": "^5.0.0",
     "vite": "^6.0.0",
-    "vite-plugin-node-polyfills": "^0.28.0"
+    "vite-plugin-node-polyfills": "^0.28.0",
+    "vitest": "^2.0.0"
   },
   "name": "family-guardian-wallet-frontend",
   "private": true,
   "scripts": {
     "build": "tsc && vite build",
     "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "type": "module",
   "version": "0.0.0"
