@@ -47,6 +47,7 @@ import PocketPage from "./components/PocketPage";
 import SendForm from "./components/SendForm";
 import ApproveCard from "./components/ApproveCard";
 import ReceiptCard from "./components/ReceiptCard";
+import CreatePocketForm from "./components/CreatePocketForm";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -883,90 +884,34 @@ export default function App() {
             )}
 
             {page === "create" && (
-              <section className="kg-card">
-                <h1>Create a Pocket</h1>
-                <p className="kg-lede">Set up a new pocket for a family member.</p>
-                <div className="kg-grid-4" role="group" aria-label="Pocket tier">
-                  {(
-                    [
-                      { tier: "0" as const, name: "Child", text: "Learning & Growth" },
-                      { tier: "1" as const, name: "Grandma", text: "Simple & Peaceful" },
-                      { tier: "2" as const, name: "Agent", text: "Bills & Services" },
-                    ]
-                  ).map((t) => (
-                    <button
-                      key={t.tier}
-                      type="button"
-                      className="kg-card"
-                      style={{
-                        cursor: "pointer",
-                        borderColor: newTier === t.tier ? "var(--green)" : undefined,
-                        textAlign: "left",
-                      }}
-                      aria-pressed={newTier === t.tier}
-                      onClick={() => setNewTier(t.tier)}
-                    >
-                      <h3>{t.name}</h3>
-                      <p className="kg-muted">{t.text}</p>
-                    </button>
-                  ))}
-                </div>
-                <label className="kg-label" htmlFor="create-owner">Pocket Owner</label>
-                <input
-                  id="create-owner"
-                  className="kg-input"
-                  placeholder="Owner payment key hash (hex)"
-                  value={newOwner}
-                  onChange={(e) => setNewOwner(e.target.value)}
-                />
-                <label className="kg-label" htmlFor="create-amount">Initial Amount (ADA)</label>
-                <input
-                  id="create-amount"
-                  className="kg-input"
-                  placeholder="Amount in ADA"
-                  value={newAmount}
-                  onChange={(e) => setNewAmount(e.target.value)}
-                />
-                <div className="kg-quick-row">
-                  {["25", "50", "100"].map((v) => (
-                    <button key={v} type="button" className="kg-btn kg-btn-outline" onClick={() => setNewAmount(v)}>
-                      {v}
-                    </button>
-                  ))}
-                </div>
-                <p className="kg-note">
-                  Spending Limit (Daily): {ADA(DAILY_CAP)} ADA · Per transaction: {ADA(PER_TX_CAP)} ADA
-                </p>
-                <div className="kg-btn-row">
-                  <button type="button" className="kg-btn kg-btn-outline" onClick={() => setPage("pockets")}>
-                    ← Back
-                  </button>
-                  <button
-                    className="kg-btn"
-                    disabled={!contract}
-                    onClick={() =>
-                      run("Create pocket", TIER_NAMES[Number(newTier)], Number(newAmount), async () => {
-                        const changeAddress = await wallet!.getChangeAddress();
-                        const guardianKeyHash = deserializeAddress(changeAddress).pubKeyHash;
-                        return contract!.guardian.createPocket(
-                          {
-                            owner: newOwner.trim(),
-                            guardian: guardianKeyHash,
-                            tier: Number(newTier) as 0 | 1 | 2,
-                            perTxCap: PER_TX_CAP,
-                            dailyCap: DAILY_CAP,
-                            allowlist: [newOwner.trim(), guardianKeyHash],
-                            family: [guardianKeyHash],
-                          },
-                          BigInt(Math.round(Number(newAmount) * 1_000_000)),
-                        );
-                      })
-                    }
-                  >
-                    Create Pocket
-                  </button>
-                </div>
-              </section>
+              <CreatePocketForm
+                tier={newTier}
+                owner={newOwner}
+                amount={newAmount}
+                disabled={!contract}
+                onTierChange={setNewTier}
+                onOwnerChange={setNewOwner}
+                onAmountChange={setNewAmount}
+                onBack={() => setPage("pockets")}
+                onCreate={() =>
+                  run("Create pocket", TIER_NAMES[Number(newTier)], Number(newAmount), async () => {
+                    const changeAddress = await wallet!.getChangeAddress();
+                    const guardianKeyHash = deserializeAddress(changeAddress).pubKeyHash;
+                    return contract!.guardian.createPocket(
+                      {
+                        owner: newOwner.trim(),
+                        guardian: guardianKeyHash,
+                        tier: Number(newTier) as 0 | 1 | 2,
+                        perTxCap: PER_TX_CAP,
+                        dailyCap: DAILY_CAP,
+                        allowlist: [newOwner.trim(), guardianKeyHash],
+                        family: [guardianKeyHash],
+                      },
+                      BigInt(Math.round(Number(newAmount) * 1_000_000)),
+                    );
+                  })
+                }
+              />
             )}
 
             {view === "guardian" && page === "pocket" && setPage && (
