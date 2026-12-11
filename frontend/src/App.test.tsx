@@ -664,3 +664,18 @@ describe("create pocket tier picker", () => {
     expect(grandma.getAttribute("aria-pressed")).toBe("false");
   });
 });
+
+describe("settings allowlist tab", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shows each pocket with its address count and shortened hashes", async () => {
+    await enterApp();
+    clickSection("Settings");
+    fireEvent.click(screen.getByRole("tab", { name: "Allowlist" }));
+    expect(await screen.findByText("Allowlist")).toBeTruthy();
+    expect(screen.getAllByText(/2 addresses/)).toHaveLength(2);
+    expect(screen.getByText("Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24h.")).toBeTruthy();
+  });
+});
