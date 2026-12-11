@@ -43,6 +43,7 @@ import TopBar from "./components/TopBar";
 import StatusLine from "./components/StatusLine";
 import PocketActions from "./components/PocketActions";
 import OverviewStats from "./components/OverviewStats";
+import PocketPage from "./components/PocketPage";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -818,61 +819,24 @@ export default function App() {
             )}
 
             {(view === "child" || view === "grandma" || view === "agent") && page === "pocket" && (
-              <section className={`kg-card${view === "grandma" ? " kg-view-grandma" : ""}`}>
-                <h2>
-                  {view === "child" ? "My pocket money" : view === "grandma" ? "My pocket" : "Agent pocket"}
-                </h2>
-                {visiblePockets.length === 0 && <p>No pocket yet. Ask the guardian to create one.</p>}
-                {visiblePockets.map(({ utxo, datum }) => {
-                  const balance = pocketBalance(utxo);
-                  const leftToday = datum.dailyCap - datum.spentToday;
-                  return (
-                    <div key={utxo.input.txHash} className="kg-pocket">
-                      <p className="kg-balance">{ADA(balance)} ADA</p>
-                      <BalanceBar leftToday={leftToday} dailyCap={datum.dailyCap} />
-                      <p className="kg-muted">
-                        Left today: {ADA(leftToday)} ADA · per tx max: {ADA(datum.perTxCap)} ADA
-                        {datum.frozen && <span className="kg-badge kg-badge-frozen">FROZEN</span>}
-                      </p>
-                      <p className="kg-muted">
-                        Clean spends: {datum.cleanSpends}/10 · Curfew:{" "}
-                        {datum.tier === 0 ? "07:00–21:00 UTC" : datum.tier === 2 ? "Mon–Fri" : "none"}
-                        {datum.pending
-                          ? ` · New recipient unlocks ${new Date(datum.pending.addedAt + SHIELD_DELAY_MS).toLocaleString()}`
-                          : ""}
-                      </p>
-                      <p className="kg-muted">Allowlist: {datum.allowlist.length} addresses</p>
-                      <div className="kg-btn-row">
-                        <button
-                          className="kg-btn kg-btn-danger"
-                          style={{ marginBottom: 8 }}
-                          onClick={() =>
-                            run("Panic freeze", TIER_NAMES[datum.tier], undefined, () => contract!.guardian.panicFreezePocket(utxo))
-                          }
-                        >
-                          Panic freeze — stop my pocket now
-                        </button>
-                        <button
-                          className="kg-btn"
-                          style={{ marginBottom: 8 }}
-                          onClick={() => {
-                            setSendTxHash(utxo.input.txHash);
-                            setPage("send");
-                          }}
-                        >
-                          {view === "agent" ? "Pay bill" : "Spend"}
-                        </button>
-                      </div>
-                      <button
-                        className="kg-btn kg-btn-dark"
-                        onClick={() => run("Refill +50 ADA", TIER_NAMES[datum.tier], 50, () => contract!.guardian.refillPocket(utxo, 50_000_000n))}
-                      >
-                        Add funds +50 ADA
-                      </button>
-                    </div>
-                  );
-                })}
-              </section>
+              <PocketPage
+                view={view}
+                pockets={visiblePockets}
+                onPanicFreeze={(row) =>
+                  run("Panic freeze", TIER_NAMES[row.datum.tier], undefined, () =>
+                    contract!.guardian.panicFreezePocket(row.utxo),
+                  )
+                }
+                onSpend={(row) => {
+                  setSendTxHash(row.utxo.input.txHash);
+                  setPage("send");
+                }}
+                onRefill={(row) =>
+                  run("Refill +50 ADA", TIER_NAMES[row.datum.tier], 50, () =>
+                    contract!.guardian.refillPocket(row.utxo, 50_000_000n),
+                  )
+                }
+              />
             )}
 
             {page === "send" && (
