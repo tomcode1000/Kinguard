@@ -181,7 +181,7 @@ describe("landing page (default, no wallet)", () => {
     expect(screen.getByText(/Kids will use crypto behind your back/)).toBeTruthy();
     expect(screen.getByText("294")).toBeTruthy();
     expect(screen.getByText(/Tests \(Aiken 111, off-chain 136, frontend 47\)/)).toBeTruthy();
-    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.getByText("Pockets in one wallet")).toBeTruthy();
     expect(screen.queryByText(/8\.4K/)).toBeNull();
     expect(screen.queryByText(/100% Success Rate/)).toBeNull();
     expect(container.textContent).not.toContain("$");
