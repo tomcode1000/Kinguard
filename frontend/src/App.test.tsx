@@ -184,8 +184,8 @@ describe("landing page (default, no wallet)", () => {
     expect(screen.getByText(/Parents ban crypto\. Kids use it anyway\./)).toBeTruthy();
     expect(screen.getByAltText("A family looking at a laptop together")).toBeTruthy();
     expect(screen.getByAltText("Cardano coin")).toBeTruthy();
-    expect(screen.getByText("294")).toBeTruthy();
-    expect(screen.getByText(/Tests \(Aiken 111, off-chain 136, frontend 47\)/)).toBeTruthy();
+    expect(screen.getByText("360")).toBeTruthy();
+    expect(screen.getByText(/Tests \(Aiken 111, off-chain 191, frontend 58\)/)).toBeTruthy();
     expect(screen.getByText("Pockets in one wallet")).toBeTruthy();
     expect(screen.queryByText(/8\.4K/)).toBeNull();
     expect(screen.queryByText(/100% Success Rate/)).toBeNull();
@@ -288,7 +288,7 @@ describe("Day 4 controls (connected, with stubbed pockets)", () => {
     await enterApp();
     fireEvent.click(screen.getByRole("button", { name: "child" }));
     expect(await screen.findByRole("button", { name: /Panic freeze/ })).toBeTruthy();
-    expect(screen.getByText(/Curfew: 07:00–21:00 UTC/)).toBeTruthy();
+    expect(screen.getByText(/Curfew: 07:00 to 21:00 UTC/)).toBeTruthy();
     expect(screen.getByText(/Clean spends: 10\/10/)).toBeTruthy();
     expect(screen.getByText(/New recipient unlocks/)).toBeTruthy();
   });
@@ -307,9 +307,9 @@ describe("Day 4 controls (connected, with stubbed pockets)", () => {
     expect(await screen.findAllByRole("button", { name: "Request cap raise" })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: /Apply 60 ADA cap/ })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Add recipient" })).toHaveLength(2);
-    expect(screen.getByText(/Recipient pending 24h unlock/)).toBeTruthy();
+    expect(screen.getByText(/Recipient pending\. Unlocks in 24 hours\./)).toBeTruthy();
     expect(screen.getByText(/Cap raise requested/)).toBeTruthy();
-    expect(screen.getAllByText(/2-of-3 family vote/)).toHaveLength(2);
+    expect(screen.getAllByText(/2 of 3 family vote/)).toHaveLength(2);
     clickSection("Security");
     expect(screen.getByText("Inheritance")).toBeTruthy();
     expect(screen.getByText(/Protocol not paused/)).toBeTruthy();
@@ -423,7 +423,7 @@ describe("settings, security and create pocket", () => {
     await enterApp();
     fireEvent.click(screen.getByRole("button", { name: "child" }));
     expect(await screen.findByText("100.00 ADA")).toBeTruthy();
-    expect(screen.getByText(/Left today: 155\.00 ADA · per tx max: 50\.00 ADA/)).toBeTruthy();
+    expect(screen.getByText(/Left today: 155\.00 ADA, per tx max: 50\.00 ADA/)).toBeTruthy();
   });
 
   it("agent view shows the frozen pocket state", async () => {
@@ -444,7 +444,7 @@ describe("settings, security and create pocket", () => {
   it("guardian view shows scam-shield state per pocket", async () => {
     await enterApp();
     clickSection("Pockets");
-    expect(await screen.findByText(/Recipient pending 24h unlock/)).toBeTruthy();
+    expect(await screen.findByText(/Recipient pending\. Unlocks in 24 hours\./)).toBeTruthy();
     expect(screen.getAllByText(/No pending recipient/)).toHaveLength(1);
     expect(screen.getAllByText(/Allowlist: 2/)).toHaveLength(2);
   });
@@ -543,12 +543,12 @@ describe("curfew lines per pocket view", () => {
     vi.unstubAllEnvs();
   });
 
-  it("child shows 07:00-21:00 and agent shows Mon-Fri", async () => {
+  it("child shows 07:00 to 21:00 and agent shows Mon to Fri", async () => {
     await enterApp();
     fireEvent.click(screen.getByRole("button", { name: "child" }));
-    expect(await screen.findByText(/Curfew: 07:00\u201321:00 UTC/)).toBeTruthy();
+    expect(await screen.findByText(/Curfew: 07:00 to 21:00 UTC/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "agent" }));
-    expect(await screen.findByText(/Curfew: Mon\u2013Fri/)).toBeTruthy();
+    expect(await screen.findByText(/Curfew: Mon to Fri/)).toBeTruthy();
   });
 
   it("grandma view has no pocket yet", async () => {
@@ -597,9 +597,9 @@ describe("send rule checks", () => {
     await screen.findByText("Send ADA");
     const amount = screen.getByPlaceholderText("Amount in ADA");
     fireEvent.change(amount, { target: { value: "60" } });
-    expect(screen.getByText(/Per-transaction cap 50\.00 ADA/).textContent).toMatch(/^\u2717/);
+    expect(screen.getByText(/Cap per transaction 50\.00 ADA/).textContent).toMatch(/^\u2717/);
     fireEvent.change(amount, { target: { value: "10" } });
-    expect(screen.getByText(/Per-transaction cap 50\.00 ADA/).textContent).toMatch(/^\u2713/);
+    expect(screen.getByText(/Cap per transaction 50\.00 ADA/).textContent).toMatch(/^\u2713/);
   });
 });
 

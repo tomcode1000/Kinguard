@@ -39,14 +39,14 @@ export default function PocketPage({
             <p className="kg-balance">{ADA(balance)} ADA</p>
             <BalanceBar leftToday={leftToday} dailyCap={datum.dailyCap} />
             <p className="kg-muted">
-              Left today: {ADA(leftToday)} ADA · per tx max: {ADA(datum.perTxCap)} ADA
+              Left today: {ADA(leftToday)} ADA, per tx max: {ADA(datum.perTxCap)} ADA
               {datum.frozen && <span className="kg-badge kg-badge-frozen">FROZEN</span>}
             </p>
             <p className="kg-muted">
-              Clean spends: {datum.cleanSpends}/10 · Curfew:{" "}
-              {datum.tier === 0 ? "07:00–21:00 UTC" : datum.tier === 2 ? "Mon–Fri" : "none"}
+              Clean spends: {datum.cleanSpends}/10, Curfew:{" "}
+              {datum.tier === 0 ? "07:00 to 21:00 UTC" : datum.tier === 2 ? "Mon to Fri" : "none"}
               {datum.pending
-                ? ` · New recipient unlocks ${new Date(datum.pending.addedAt + SHIELD_DELAY_MS).toLocaleString()}`
+                ? `. New recipient unlocks ${new Date(datum.pending.addedAt + SHIELD_DELAY_MS).toLocaleString()}`
                 : ""}
             </p>
             <p className="kg-muted">Allowlist: {datum.allowlist.length} addresses</p>
@@ -56,7 +56,7 @@ export default function PocketPage({
                 style={{ marginBottom: 8 }}
                 onClick={() => onPanicFreeze({ utxo, datum })}
               >
-                Panic freeze — stop my pocket now
+                Panic freeze. Stop my pocket now
               </button>
               <button
                 className="kg-btn"

@@ -43,7 +43,7 @@ export default function SendForm({
           >
             {pockets.map((p) => (
               <option key={p.utxo.input.txHash} value={p.utxo.input.txHash}>
-                {TIER_NAMES[p.datum.tier]} — {ADA(pocketBalance(p.utxo))} ADA
+                {TIER_NAMES[p.datum.tier]}, {ADA(pocketBalance(p.utxo))} ADA
               </option>
             ))}
           </select>
@@ -88,7 +88,7 @@ export default function SendForm({
           <div className="kg-card" style={{ background: "var(--card-2)" }}>
             <h3>Security Rules Applied</h3>
             <p className={Number(amountAda) <= sendRow.datum.perTxCap / 1_000_000 ? "kg-check" : "kg-check-bad"}>
-              {Number(amountAda) <= sendRow.datum.perTxCap / 1_000_000 ? "✓" : "✗"} Per-transaction cap {ADA(sendRow.datum.perTxCap)} ADA
+              {Number(amountAda) <= sendRow.datum.perTxCap / 1_000_000 ? "✓" : "✗"} Cap per transaction {ADA(sendRow.datum.perTxCap)} ADA
             </p>
             <p className={sendRow.datum.spentToday + Number(amountAda) * 1_000_000 <= sendRow.datum.dailyCap ? "kg-check" : "kg-check-bad"}>
               {sendRow.datum.spentToday + Number(amountAda) * 1_000_000 <= sendRow.datum.dailyCap ? "✓" : "✗"} Daily cap {ADA(sendRow.datum.dailyCap)} ADA
@@ -100,7 +100,7 @@ export default function SendForm({
                   if (!hash) return "Recipient: enter an address to check the allowlist.";
                   return isShieldedPayout(sendRow.datum, hash, Date.now())
                     ? "✓ Allowlisted recipient"
-                    : "New recipient — needs guardian co-sign, unlocks after 24h.";
+                    : "New recipient. Needs guardian co-sign. Unlocks after 24 hours.";
                 } catch {
                   return "Recipient: enter an address to check the allowlist.";
                 }
@@ -108,7 +108,7 @@ export default function SendForm({
             </p>
             <p className={withinCurfew(sendRow.datum.tier, Date.now()) ? "kg-check" : "kg-check-bad"}>
               {withinCurfew(sendRow.datum.tier, Date.now()) ? "✓" : "✗"} Curfew:{" "}
-              {sendRow.datum.tier === 0 ? "07:00–21:00 UTC" : sendRow.datum.tier === 2 ? "Mon–Fri" : "none"}
+              {sendRow.datum.tier === 0 ? "07:00 to 21:00 UTC" : sendRow.datum.tier === 2 ? "Mon to Fri" : "none"}
             </p>
           </div>
           <button className="kg-btn" onClick={onReview}>
