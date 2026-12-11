@@ -20,21 +20,31 @@ export default function Landing({
   return (
     <div>
       <section className="kg-hero">
-        <span className="kg-eyebrow">Family Guardian Wallet on Cardano</span>
-        <h1>
-          Kids will use crypto behind your back.{" "}
-          <span className="kg-accent">Give them a pocket you can see.</span>
-        </h1>
-        <p className="kg-lede">
-          One wallet, four pockets. Family rules enforced on chain, not on trust.
-        </p>
-        <div className="kg-hero-actions">
-          <button type="button" className="kg-btn" onClick={onConnect}>
-            Connect Wallet
-          </button>
-          <button type="button" className="kg-btn kg-btn-outline" onClick={() => scrollTo("problem")}>
-            Learn More
-          </button>
+        <div className="kg-hero-grid">
+          <div>
+            <span className="kg-eyebrow">Family Guardian Wallet on Cardano</span>
+            <h1>
+              One wallet. Four pockets.{" "}
+              <span className="kg-accent">Everyone protected.</span>
+            </h1>
+            <p className="kg-lede">
+              Child, grandma, guardian, and agent — each with their own pocket, limits, and
+              rules, enforced on chain, not on trust.
+            </p>
+            <div className="kg-hero-actions">
+              <button type="button" className="kg-btn" onClick={onConnect}>
+                Connect Wallet
+              </button>
+              <button type="button" className="kg-btn kg-btn-outline" onClick={() => scrollTo("problem")}>
+                Learn More
+              </button>
+            </div>
+          </div>
+          <img
+            className="kg-photo kg-hero-photo"
+            src="/assets/hero-family.jpg"
+            alt="A family looking at a laptop together"
+          />
         </div>
       </section>
 
@@ -97,9 +107,11 @@ export default function Landing({
       </section>
 
       <section className="kg-section" id="proof">
-        <span className="kg-eyebrow">Verified on Cardano</span>
-        <h2>Built on Cardano. Proven &amp; Verifiable.</h2>
-        <p className="kg-lede">KinGuard is deployed on Cardano Preprod. Every claim has a transaction hash in the repo.</p>
+        <div className="kg-proof-grid">
+          <div>
+            <span className="kg-eyebrow">Verified on Cardano</span>
+            <h2>Built on Cardano. Proven &amp; Verifiable.</h2>
+            <p className="kg-lede">KinGuard is deployed on Cardano Preprod. Every claim has a transaction hash in the repo.</p>
         <div className="kg-proof-strip">
           <div className="kg-proof"><div className="kg-proof-num">294</div><div className="kg-proof-label">Tests (Aiken 111, off-chain 136, frontend 47)</div></div>
           <div className="kg-proof"><div className="kg-proof-num">4</div><div className="kg-proof-label">Pockets in one wallet</div></div>
@@ -110,6 +122,13 @@ export default function Landing({
             View on GitHub
           </a>
           <button type="button" className="kg-btn" onClick={onOpenApp}>Get Started</button>
+        </div>
+          </div>
+          <img
+            className="kg-photo kg-coin-photo"
+            src="/assets/cardano-coin.jpg"
+            alt="Cardano coin"
+          />
         </div>
       </section>
 
