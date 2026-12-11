@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>KinGuard — Family Guardian Wallet · Pitch</title>
+<style>
+@page { size: A4; margin: 20mm 18mm; }
+body { font-family: Helvetica, Arial, sans-serif; color: #111; font-size: 12pt; line-height: 1.45; }
+h1 { font-size: 26pt; margin: 0 0 4pt; }
+h2 { font-size: 15pt; margin: 0 0 8pt; border-bottom: 2px solid #111; padding-bottom: 4pt; }
+section { page-break-before: always; }
+section.first { page-break-before: avoid; }
+.tagline { font-size: 14pt; font-weight: bold; margin: 10pt 0; }
+.meta { font-size: 11pt; color: #333; }
+ul { margin: 6pt 0; padding-left: 18pt; }
+li { margin-bottom: 5pt; }
+table { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin-top: 6pt; }
+th, td { border: 1px solid #999; padding: 5pt 6pt; text-align: left; vertical-align: top; }
+th { background: #eee; }
+code { font-size: 10pt; }
+.note { font-size: 10pt; color: #444; }
+</style></head><body>
+
+<section class="first">
+<h1>KinGuard — Family Guardian Wallet</h1>
+<p class="tagline">One wallet. Four pockets. Family rules enforced on chain, not on trust.</p>
+<p class="meta"><strong>Cardano DevX Hackathon · 10–13 December 2026</strong><br>
+Team: <strong>[TEAM NAME — exactly as on the kickoff form]</strong><br>
+Contact: <strong>[EMAIL — exactly as on the kickoff form]</strong><br>
+Repo: https://github.com/tomcode1000/Kinguard<br>
+Final commit: <code>03cc052</code> (update to the submission commit on 13 Dec)<br>
+Status: built, deployed and proven on Cardano Preprod, 10 Dec 2026</p>
+</section>
+
+<section>
+<h2>1. The problem</h2>
+<ul>
+<li>Parents ban kids from crypto. Kids use it anyway — unsupervised, and at risk.</li>
+<li>Elders are the prime scam target. FBI IC3 2025: 201,266 victims aged 60+ lost $7.748 billion, average loss $38,500. Crypto-linked losses for 60+ victims: $4.347 billion.</li>
+<li>Helpers and AI agents move money with no limits and no audit trail.</li>
+<li>Existing wallets protect a key. None protect the person holding it.</li>
+</ul>
+</section>
+
+<section>
+<h2>2. The product</h2>
+<p>One wallet, four pockets: <strong>child, elderly parent, guardian vault, agent helper.</strong></p>
+<ul>
+<li><strong>Caps:</strong> 50 ADA per transaction, 200 ADA per day — enforced by the validator, proven on chain. 500 ADA per week is in the spec; not yet on chain.</li>
+<li><strong>Allowlist only:</strong> pockets pay approved addresses. A stranger address needs guardian approval.</li>
+<li><strong>Large spends need a co-sign:</strong> anything over 20 ADA needs the guardian.</li>
+<li><strong>Freeze, global pause, 24-hour delay + veto</strong> on any rule change.</li>
+<li><strong>Six plot twists, all built and proven on Preprod:</strong> panic freeze, scam shield, curfew, inheritance, growing caps, family vote 2-of-3.</li>
+</ul>
+</section>
+
+<section>
+<h2>3. Proof — Preprod, 10 December 2026</h2>
+<p class="note">Full table with transaction hashes: README.md, “For judges — proof table”.</p>
+<table>
+<tr><th>Claim</th><th>Proof</th></tr>
+<tr><td>Guardian co-signs a 30 ADA spend</td><td>Tx <code>595b8cdb…</code>, block 5513461</td></tr>
+<tr><td>Daily cap holds</td><td>3 × 50 ADA spends, then a 10 ADA spend (would reach 205) rejected by script evaluation</td></tr>
+<tr><td>Vault over-limit attack fails</td><td>550 ADA vault spend rejected (500 ADA/tx cap), no tx landed</td></tr>
+<tr><td>Vault non-allowlisted attack fails</td><td>5 ADA to a non-allowlisted address rejected, no tx landed</td></tr>
+<tr><td>Panic freeze</td><td>Owner freezes own pocket (<code>68f84373…</code>); spend-while-frozen rejected; guardian unfreezes (<code>b71a0543…</code>); 5 ADA spend after (<code>a9b4a4ad…</code>)</td></tr>
+<tr><td>Scam shield</td><td>Stranger spend rejected; same 5 ADA with guardian co-sign lands (<code>67ced4a7…</code>); a new recipient unlocks only after 24h</td></tr>
+<tr><td>Curfew</td><td>Child at 23:00 UTC and agent on Saturday rejected; agent weekday spend <code>c977ab09…</code>; grandma at 23:00 works (<code>5665e37d…</code>)</td></tr>
+<tr><td>Growing caps</td><td>10 clean 5 ADA spends; guardian raises cap 50 → 60 ADA (<code>be39569b…</code>); 55 ADA spend lands (<code>77f99f8e…</code>)</td></tr>
+<tr><td>Family vote 2-of-3</td><td>One-vote large spend rejected; 2-of-3 30 ADA spend lands (<code>1dd851e4…</code>)</td></tr>
+<tr><td>Inheritance</td><td>Heir registered, 90-day inactivity + 30-day wait (demo timers); veto works; heir spends 5 ADA (<code>16434e7c…</code>)</td></tr>
+</table>
+<p><strong>Tests, all green: Aiken 71 · off-chain 77 (+1 skipped) · frontend 10.</strong> <code>just build</code> and <code>just test</code> pass. Deployed scripts and policy IDs are in the README.</p>
+</section>
+
+<section>
+<h2>4. The business</h2>
+<ul>
+<li><strong>$5 per family per month.</strong> 5,000 families = $25,000/month. That is arithmetic, not a forecast.</li>
+<li><strong>Plus 0.5–1% on agent-helper volume</strong> — the agent pocket moves money for bills and errands, and every move is a fee.</li>
+<li><strong>Why it can make money:</strong> every family with a child, an elder, or a helper is a customer. The vault is the retention: switching wallets means rebuilding the family’s rules from scratch.</li>
+<li><strong>Costs are small:</strong> Preprod spends cost ~0.30 ADA in fees; reads run on Demeter’s free tier.</li>
+</ul>
+</section>
+
+<section>
+<h2>5. Why Cardano</h2>
+<ul>
+<li>ContractsLibrary smart wallet + Settings protocol: caps, allowlists and delays are <strong>on-chain rules</strong>, not app promises. The app cannot override them.</li>
+<li>Validators deployed to Preprod with script addresses and policy IDs in the README.</li>
+<li>Frontend runs against Preprod with one documented command.</li>
+</ul>
+</section>
+
+<section>
+<h2>6. Honest gaps — and what’s next</h2>
+<ul>
+<li>Vault config is 1-of-1 in this solo demo. Deployed vault runs 3 of 5 scripts (transaction-size limit); fee-cap and asset-allowlist scripts are not deployed.</li>
+<li>Pocket weekly cap, vault-level 2-of-3, and a heir-signed inheritance claim are not yet proven on chain. Scam-shield success after the full 24h is Aiken-only.</li>
+<li>The extension is a wrapper so far: the popup loads the app, but in-popup wallet connect and the CIP-30 provider other dApps would use are not built yet.</li>
+<li>Devnet end-to-end tests never ran on this VM.</li>
+</ul>
+<p><strong>Next:</strong> extension with CIP-30 so any Cardano dApp can connect with KinGuard and the family rules travel with the user; weekly cap and vault-level vote; mainnet pilot with 10 families.</p>
+</section>
+
+</body></html>
