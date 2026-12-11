@@ -1,8 +1,8 @@
 import Logo from "./Logo";
 import type { View } from "../lib";
 
-/** Public landing page. Every number here is real: 294 tests (Aiken 111,
- * off-chain 136, frontend 47), four pockets in one wallet, proven on Cardano Preprod.
+/** Public landing page. Every number here is real: 360 tests (Aiken 111,
+ * off-chain 191, frontend 58), four pockets in one wallet, proven on Cardano Preprod.
  * No invented totals, no USD conversions, no photos. */
 export default function Landing({
   onConnect,
@@ -28,7 +28,7 @@ export default function Landing({
               <span className="kg-accent">Everyone protected.</span>
             </h1>
             <p className="kg-lede">
-              Child, grandma, guardian, and agent — each with their own pocket, limits, and
+              Child, grandma, guardian, and agent. Each has their own pocket, limits, and
               rules, enforced on chain, not on trust.
             </p>
             <div className="kg-hero-actions">
@@ -76,7 +76,7 @@ export default function Landing({
       <section className="kg-section" id="pockets">
         <span className="kg-eyebrow">Four Family Pockets</span>
         <h2>One wallet. For everyone.</h2>
-        <p className="kg-lede">A smart way to manage crypto for your whole family.</p>
+        <p className="kg-lede">Crypto for your whole family, with limits.</p>
         <div className="kg-grid-4">
           {(
             [
@@ -96,14 +96,14 @@ export default function Landing({
 
       <section className="kg-section" id="rules">
         <span className="kg-eyebrow">Rules at a Glance</span>
-        <h2>Built-in safety for every scenario.</h2>
+        <h2>Safety for every scenario.</h2>
         <p className="kg-lede">Clear rules. Real protection.</p>
         <div className="kg-grid-2">
           <div className="kg-rule"><span className="kg-rule-icon">✓</span><div><strong>Spending Caps</strong><p className="kg-muted">50 ADA per transaction, 200 ADA per day.</p></div></div>
-          <div className="kg-rule"><span className="kg-rule-icon">◷</span><div><strong>Curfew</strong><p className="kg-muted">07:00–21:00 UTC (Child). Mon–Fri (Agent).</p></div></div>
+          <div className="kg-rule"><span className="kg-rule-icon">◷</span><div><strong>Curfew</strong><p className="kg-muted">07:00 to 21:00 UTC (Child). Mon to Fri (Agent).</p></div></div>
           <div className="kg-rule"><span className="kg-rule-icon">✓</span><div><strong>Large Spends</strong><p className="kg-muted">Over 20 ADA needs approval.</p></div></div>
           <div className="kg-rule"><span className="kg-rule-icon">❄</span><div><strong>Freeze</strong><p className="kg-muted">Pause any pocket instantly.</p></div></div>
-          <div className="kg-rule"><span className="kg-rule-icon">✓</span><div><strong>Allowlist Only</strong><p className="kg-muted">Approved addresses only. New ones unlock after 24h.</p></div></div>
+          <div className="kg-rule"><span className="kg-rule-icon">✓</span><div><strong>Allowlist Only</strong><p className="kg-muted">Approved addresses only. New ones unlock after 24 hours.</p></div></div>
           <div className="kg-rule"><span className="kg-rule-icon">♛</span><div><strong>Inheritance</strong><p className="kg-muted">Safety even if you&apos;re away. 90 days, then a 30-day wait.</p></div></div>
         </div>
       </section>
@@ -115,7 +115,7 @@ export default function Landing({
             <h2>Built on Cardano. Proven &amp; Verifiable.</h2>
             <p className="kg-lede">KinGuard is deployed on Cardano Preprod. Every claim has a transaction hash in the repo.</p>
         <div className="kg-proof-strip">
-          <div className="kg-proof"><div className="kg-proof-num">294</div><div className="kg-proof-label">Tests (Aiken 111, off-chain 136, frontend 47)</div></div>
+          <div className="kg-proof"><div className="kg-proof-num">360</div><div className="kg-proof-label">Tests (Aiken 111, off-chain 191, frontend 58)</div></div>
           <div className="kg-proof"><div className="kg-proof-num">4</div><div className="kg-proof-label">Pockets in one wallet</div></div>
           <div className="kg-proof"><div className="kg-proof-num">Preprod</div><div className="kg-proof-label">Cardano testnet, live proofs</div></div>
         </div>
@@ -159,7 +159,7 @@ export default function Landing({
             <a href="https://github.com/tomcode1000/Kinguard/issues" target="_blank" rel="noreferrer">Support</a>
           </div>
         </div>
-        <p>Built on Cardano · KinGuard © 2026. All rights reserved.</p>
+        <p>Built on Cardano. KinGuard © 2026. All rights reserved.</p>
       </footer>
     </div>
   );

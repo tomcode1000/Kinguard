@@ -4,9 +4,9 @@ A family guardian wallet for child, elderly parent, guardian and agent pockets.
 
 **One wallet. Four pockets. Everyone protected.**
 
-Child, grandma, guardian, and agent — each with their own pocket, limits, and rules, enforced on chain, not on trust.
+Child, grandma, guardian, and agent. Each has their own pocket, limits, and rules, enforced on chain, not on trust.
 
-One Cardano wallet for a whole family — plus the family agent helper. The
+One Cardano wallet for a whole family, plus the family agent helper. The
 guardian holds the vault. Each person gets a pocket with caps the guardian
 sets. Small spends work alone; big spends need the guardian; scams bounce off
 the allowlist; the guardian can freeze any pocket instantly.
