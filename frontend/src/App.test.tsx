@@ -596,3 +596,30 @@ describe("send rule checks", () => {
     expect(screen.getByText(/Per-transaction cap 50\.00 ADA/).textContent).toMatch(/^\u2713/);
   });
 });
+
+describe("activity search and pocket filter", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("search narrows the history and a miss shows the empty state", async () => {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Spend" }));
+    await screen.findByText("Send ADA");
+    fireEvent.change(screen.getByPlaceholderText("Pay to address (allowlisted shop/seller)"), {
+      target: { value: "addr_test1qfake" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Amount in ADA"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review & Send" }));
+    await screen.findByText("Transaction Successful!");
+    fireEvent.click(screen.getByRole("button", { name: "View in Activity Log" }));
+    expect(await screen.findByText("Spend")).toBeTruthy();
+    const search = screen.getByPlaceholderText(/Search transactions/);
+    fireEvent.change(search, { target: { value: "zzz-no-match" } });
+    expect(await screen.findByText("No activity yet")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "Spend" } });
+    expect(await screen.findByText("Spend")).toBeTruthy();
+  });
+});
