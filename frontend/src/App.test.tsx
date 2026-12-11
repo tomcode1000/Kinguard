@@ -551,3 +551,29 @@ describe("curfew lines per pocket view", () => {
     expect(await screen.findByText(/No pocket yet/)).toBeTruthy();
   });
 });
+
+describe("send quick amounts (Max / 25% / 50%)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  async function openSendForm() {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Spend" }));
+    await screen.findByText("Send ADA");
+  }
+
+  it("Max fills the smallest of per-tx cap, daily left, and balance minus 1 ADA", async () => {
+    await openSendForm();
+    fireEvent.click(screen.getByRole("button", { name: "Max" }));
+    expect((screen.getByPlaceholderText("Amount in ADA") as HTMLInputElement).value).toBe("50.00");
+  });
+
+  it("25% fills a quarter of the max", async () => {
+    await openSendForm();
+    fireEvent.click(screen.getByRole("button", { name: "25%" }));
+    expect((screen.getByPlaceholderText("Amount in ADA") as HTMLInputElement).value).toBe("12.50");
+  });
+});
