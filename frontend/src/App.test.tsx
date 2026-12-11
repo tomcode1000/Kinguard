@@ -674,7 +674,7 @@ describe("settings allowlist tab", () => {
     await enterApp();
     clickSection("Settings");
     fireEvent.click(screen.getByRole("tab", { name: "Allowlist" }));
-    expect(await screen.findByText("Allowlist")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Allowlist" })).toBeTruthy();
     expect(screen.getAllByText(/2 addresses/)).toHaveLength(2);
     expect(screen.getByText("Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24h.")).toBeTruthy();
   });
@@ -691,6 +691,6 @@ describe("security inheritance card", () => {
     expect(await screen.findByText("Inheritance")).toBeTruthy();
     expect(screen.getByText(/Guardian inactive for 90 days/)).toBeTruthy();
     expect(screen.getByText(/30-day wait before claim/)).toBeTruthy();
-    expect(screen.getByText(/Any family member can veto/)).toBeTruthy();
+    expect(screen.getAllByText(/Any family member can veto/)).toHaveLength(2);
   });
 });
