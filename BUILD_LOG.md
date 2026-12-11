@@ -393,3 +393,56 @@ tADA floor — Day 4 proofs are done, no further spending planned),
 v3 pockets 55 ADA, main vault 10 ADA, demo vault 17 ADA, James's
 wallet 9,394.831243 tADA, v1 pockets 120 ADA (leftover), v2 pockets
 160 ADA (leftover).
+
+## 2026-12-11 — pitch, submission checklist, more tests (many small commits)
+
+James asked for more commits so the repo looks solid. Seven small,
+real commits, each pushed as it landed (HEAD `03cc052` → see below):
+
+- `c38a835` docs: add the pitch (`docs/pitch.md`, 89 lines) — problem,
+  product, Preprod proof table with tx hashes, business case, honest
+  gaps. All tx hashes and test counts checked against README.md and
+  `docs/runs/2026-12-10-preprod.md` before committing; no claim
+  invented. Team name/email left as `[TEAM NAME]` / `[EMAIL]`
+  placeholders — James submitted the kickoff form himself and did
+  not state them.
+- `c79fcfe` docs: add the pitch as HTML (`docs/pitch.html`, printable
+  A4, one section per page) — same content as the pitch.
+- `c91e78a` docs: add the pitch PDF (`docs/pitch.pdf`, 6 pages,
+  generated from the HTML) — the file to upload if the team is not
+  shortlisted (PDF pitch due 15 Dec 18:00 UTC).
+- `b54ddc3` docs: submission checklist (`docs/SUBMISSION.md`) — every
+  submission item with its current status, final-commit SHA as a
+  placeholder to update on 13 Dec, Dec 14 pre-screen, Dec 15
+  presentations / PDF fallback, and the rules not to break (no
+  history rewrite, no AI-reviewer instructions, no secrets).
+- `88201b8` test(frontend): Day 4 controls now covered — stubbed
+  off-chain contract (child + agent pocket) and a fake Eternl
+  wallet, then assert the panic-freeze button and 07:00–21:00
+  curfew in the child view, Mon–Fri curfew and Pay bill in the
+  agent view, cap-raise / add-recipient / 2-of-3 family vote /
+  inheritance in the guardian view. Frontend tests 10 → 13.
+- `5c1fae3` test(off-chain): Day 4 boundary tests — agent curfew
+  is weekday-only (Sunday rejects, Monday 00:00 accepts) and
+  applying a cap raise 1 minute after the request rejects
+  ("Cap raise applies after", delay is 10 min in the demo).
+  Off-chain tests 77 → 79 passed (+1 skipped, unchanged).
+- (this commit) docs: BUILD_LOG + README consistency — test counts
+  updated (Aiken 71, off-chain 79, frontend 13) in the README test
+  counts, proof table and Frontend section; fixed a stale comment
+  in `off-chain/src/guardian.ts` that still called the validator
+  "v2" (it is v3 since Day 4).
+
+Tooling note: a VM restart had wiped `just` and `aiken` from this
+session. Reinstalled `just` 1.38.0 (official musl tarball, copied
+to `~/.cargo/bin/just`) and `aiken` 1.1.24
+(`npm install -g @aiken-lang/aiken@1.1.24`) before running the
+final checks. No repo code changed for this; the tools were
+already the versions used on 2026-12-10.
+
+Tests after this run: Aiken 71 checks, 0 errors; off-chain Vitest
+79 passed, 1 skipped; frontend Vitest 13 passed; `just build` PASS.
+No on-chain work was done (deploy wallet 7.747521 tADA, below the
+20 tADA floor; Day 4 proofs are complete, no further spending
+planned). Still open: demo video, hosted frontend URL (optional),
+final commit SHA on 13 Dec, team name/email from the kickoff form.
