@@ -51,6 +51,7 @@ import ApproveCard from "./components/ApproveCard";
 import ReceiptCard from "./components/ReceiptCard";
 import CreatePocketForm from "./components/CreatePocketForm";
 import SettingsPanel from "./components/SettingsPanel";
+import SecurityPanel from "./components/SecurityPanel";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -520,52 +521,18 @@ export default function App() {
             )}
 
             {page === "security" && (
-              <div>
-                <h1>Security &amp; Safety</h1>
-                <p className="kg-lede">Set rules, enable protection and manage inheritance.</p>
-                <section className="kg-card">
-                  <h2>{paused ? "Unpause all pockets" : "Pause all pockets"}</h2>
-                  <p className="kg-muted">Freezes all pockets at once.</p>
-                  <button
-                    className="kg-btn kg-btn-danger"
-                    disabled={!contract}
-                    onClick={() =>
-                      run(paused ? "Unpause" : "Pause", "Guardian", undefined, async () => {
-                        const p = await contract!.settings.proposePaused(!paused);
-                        await p.built.sign();
-                        await p.built.submit();
-                        return contract!.settings.apply();
-                      })
-                    }
-                  >
-                    {paused ? "Unpause all pockets" : "Pause all pockets"}
-                  </button>
-                </section>
-                <section className="kg-card">
-                  <h2>Inheritance</h2>
-                  <p className="kg-muted">Named heir: <code>{HEIR_HASH}</code></p>
-                  <p className="kg-muted">Guardian inactive for 90 days · 30-day wait before claim · Any family member can veto</p>
-                  <p className="kg-note">
-                    Register: <code style={{ wordBreak: "break-all" }}>{INHERITANCE_REGISTER}</code>
-                  </p>
-                  <p className="kg-note">
-                    If the guardian is quiet for 90 days, the heir can claim the vault after a
-                    30-day wait (10-minute demo wait on the demo vault). Any family member can
-                    veto during the wait. Proven on Preprod — see the run file.
-                  </p>
-                </section>
-                <section className="kg-card">
-                  <h2>Key Rules at a Glance</h2>
-                  <div className="kg-grid-2">
-                    <p className="kg-muted">Large spends &gt; 20 ADA require guardian co-sign</p>
-                    <p className="kg-muted">New recipients unlock after 24 hours</p>
-                    <p className="kg-muted">Max transaction fee: {ADA(MAX_FEE)} ADA</p>
-                    <p className="kg-muted">Child curfew 07:00–21:00 UTC</p>
-                    <p className="kg-muted">Agent spending Mon–Fri</p>
-                    <p className="kg-muted">Grandma: no curfew</p>
-                  </div>
-                </section>
-              </div>
+              <SecurityPanel
+                paused={paused}
+                hasContract={contract !== null}
+                onTogglePause={() =>
+                  run(paused ? "Unpause" : "Pause", "Guardian", undefined, async () => {
+                    const p = await contract!.settings.proposePaused(!paused);
+                    await p.built.sign();
+                    await p.built.submit();
+                    return contract!.settings.apply();
+                  })
+                }
+              />
             )}
 
             {page === "activity" && (
