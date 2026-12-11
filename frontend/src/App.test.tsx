@@ -143,16 +143,16 @@ describe("large-spend gate (pure logic, mirrors on-chain large_spend_threshold =
 
   it("asks the guardian for child and agent views", () => {
     expect(largeSpendMessage("child", 30)).toBe(
-      "Over 20 ADA — the guardian needs to approve this.",
+      "Over 20 ADA. The guardian needs to approve this.",
     );
     expect(largeSpendMessage("agent", 30)).toBe(
-      "Over 20 ADA — the guardian needs to approve this.",
+      "Over 20 ADA. The guardian needs to approve this.",
     );
   });
 
   it("asks family for the grandma view", () => {
     expect(largeSpendMessage("grandma", 30)).toBe(
-      "Over 20 ADA — ask your son or daughter to approve this.",
+      "Over 20 ADA. Ask your son or daughter to approve this.",
     );
   });
 
@@ -466,16 +466,16 @@ describe("large-spend gate boundaries (pure logic)", () => {
   it("needs approval for a huge 1000 ADA spend", () => {
     expect(needsGuardianApproval(1000)).toBe(true);
     expect(largeSpendMessage("child", 1000)).toBe(
-      "Over 20 ADA — the guardian needs to approve this.",
+      "Over 20 ADA. The guardian needs to approve this.",
     );
     expect(largeSpendMessage("grandma", 1000)).toBe(
-      "Over 20 ADA — ask your son or daughter to approve this.",
+      "Over 20 ADA. Ask your son or daughter to approve this.",
     );
   });
 
   it("asks the guardian in the guardian view too", () => {
     expect(largeSpendMessage("guardian", 30)).toBe(
-      "Over 20 ADA — the guardian needs to approve this.",
+      "Over 20 ADA. The guardian needs to approve this.",
     );
   });
 

@@ -53,8 +53,8 @@ export function needsGuardianApproval(amountAda: number): boolean {
 export function largeSpendMessage(view: View, amountAda: number): string | null {
   if (!needsGuardianApproval(amountAda)) return null;
   return view === "grandma"
-    ? "Over 20 ADA — ask your son or daughter to approve this."
-    : "Over 20 ADA — the guardian needs to approve this.";
+    ? "Over 20 ADA. Ask your son or daughter to approve this."
+    : "Over 20 ADA. The guardian needs to approve this.";
 }
 
 function settingsDeployment(): SettingsDeployment | null {
@@ -459,7 +459,7 @@ export default function App() {
                   {pockets.map((row) => (
                     <div key={row.utxo.input.txHash} className="kg-pocket">
                       <p>
-                        <strong>{TIER_NAMES[row.datum.tier]}</strong> — {ADA(pocketBalance(row.utxo))} ADA · left
+                        <strong>{TIER_NAMES[row.datum.tier]}</strong>. {ADA(pocketBalance(row.utxo))} ADA. Left
                         today {ADA(row.datum.dailyCap - row.datum.spentToday)} ADA{" "}
                         {row.datum.frozen && <span className="kg-badge kg-badge-frozen">FROZEN</span>}
                       </p>
@@ -534,7 +534,7 @@ export default function App() {
             {page === "activity" && (
               <div>
                 <h1>Activity Overview</h1>
-                <p className="kg-lede">Track your family&apos;s activity and spending trends.</p>
+                <p className="kg-lede">Track your family&apos;s activity and spending.</p>
                 <div className="kg-overview">
                   <div className="kg-stat"><div className="kg-stat-num">{activities.length}</div><div className="kg-stat-label">Transactions (this session)</div></div>
                   <div className="kg-stat"><div className="kg-stat-num">{ADA(Math.round(totalSpent * 1_000_000))} ADA</div><div className="kg-stat-label">Total Spent</div></div>
@@ -583,7 +583,7 @@ export default function App() {
                               <td>{new Date(a.time).toLocaleString()}</td>
                               <td>{a.pocket}</td>
                               <td>{a.label}</td>
-                              <td>{a.amountAda === undefined ? "—" : `${ADA(Math.round(a.amountAda * 1_000_000))} ADA`}</td>
+                              <td>{a.amountAda === undefined ? "No amount" : `${ADA(Math.round(a.amountAda * 1_000_000))} ADA`}</td>
                               <td>{a.status}</td>
                             </tr>
                           ))}
@@ -596,11 +596,11 @@ export default function App() {
                   <section className="kg-card">
                     <h2>Audit Details</h2>
                     <p className="kg-muted">
-                      {selectedActivity.label} · {selectedActivity.pocket} ·{" "}
+                      {selectedActivity.label}, {selectedActivity.pocket},{" "}
                       {new Date(selectedActivity.time).toLocaleString()}
                     </p>
-                    <p>Amount: {selectedActivity.amountAda === undefined ? "—" : `${ADA(Math.round(selectedActivity.amountAda * 1_000_000))} ADA`}</p>
-                    <p>Fee cap: {ADA(MAX_FEE)} ADA · Network: Cardano Preprod</p>
+                    <p>Amount: {selectedActivity.amountAda === undefined ? "No amount" : `${ADA(Math.round(selectedActivity.amountAda * 1_000_000))} ADA`}</p>
+                    <p>Fee cap: {ADA(MAX_FEE)} ADA. Network: Cardano Preprod</p>
                     {selectedActivity.txHash && (
                       <p>
                         Transaction Hash: <code>{shortenHash(selectedActivity.txHash)}</code>{" "}
@@ -618,7 +618,7 @@ export default function App() {
                 <section className="kg-card">
                   <h2>Spent by Pocket</h2>
                   {activities.filter((a) => a.label === "Spend").length === 0 ? (
-                    <p className="kg-muted">No spends yet this session. Bars appear here from real activity.</p>
+                    <p className="kg-muted">No spends yet this session.</p>
                   ) : (
                     TIER_NAMES.map((name) => {
                       const spent = activities
