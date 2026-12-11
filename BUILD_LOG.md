@@ -432,6 +432,14 @@ real commits, each pushed as it landed (HEAD `03cc052` → see below):
   counts, proof table and Frontend section; fixed a stale comment
   in `off-chain/src/guardian.ts` that still called the validator
   "v2" (it is v3 since Day 4).
+- `20dbce7` docs: pitch removed from the repo at James's request
+  ("I hope the pitch isn't committed") — `docs/pitch.md`,
+  `docs/pitch.html`, `docs/pitch.pdf` deleted from GitHub. Copies
+  kept on the VM only, in `~/workspace/kinguard-pitch/` — the PDF
+  there is the file to upload separately by 15 Dec 18:00 UTC if
+  the team is not shortlisted, not a repo file.
+  `docs/SUBMISSION.md` corrected to match (it still pointed at
+  `docs/pitch.pdf` and listed the old HEAD `c91e78a`).
 
 Tooling note: a VM restart had wiped `just` and `aiken` from this
 session. Reinstalled `just` 1.38.0 (official musl tarball, copied
