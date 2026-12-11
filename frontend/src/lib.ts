@@ -26,6 +26,16 @@ export const TIERS: Record<Exclude<View, "guardian">, { label: string; tier: 0 |
   agent: { label: "Agent helper", tier: 2 },
 };
 
+/** Pocket display names, indexed by datum tier (0 = child, 1 = grandma, 2 = agent). */
+export const TIER_NAMES = ["Child", "Elderly parent", "Agent helper"];
+
+/** Lovelace balance of a pocket UTxO. */
+export function pocketBalance(utxo: {
+  output: { amount: { unit: string; quantity: string }[] };
+}): number {
+  return Number(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+}
+
 /** App pages. "landing" is the public entry; the rest need a connected wallet. */
 export type Page =
   | "landing"

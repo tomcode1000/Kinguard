@@ -24,6 +24,8 @@ import {
   SECTIONS,
   applyTheme,
   initialTheme,
+  pocketBalance,
+  TIER_NAMES,
   shortenAddress,
   shortenHash,
   type Page,
@@ -39,6 +41,7 @@ import Connect from "./components/Connect";
 import PocketCard from "./components/PocketCard";
 import TopBar from "./components/TopBar";
 import StatusLine from "./components/StatusLine";
+import PocketActions from "./components/PocketActions";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -62,11 +65,15 @@ function settingsDeployment(): SettingsDeployment | null {
   return { seedUtxo: { txHash: seedTxHash, outputIndex: seedIndex }, authKeyHash, applyDelay };
 }
 
-function pocketBalance(utxo: { output: { amount: { unit: string; quantity: string }[] } }): number {
-  return Number(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
-}
+export type PocketRow = { utxo: any; datum: PocketDatum };
 
-type PocketRow = { utxo: any; datum: PocketDatum };
+/** Run a contract call, sign + submit, log it in this session's activity. Returns the tx hash or null. */
+export type RunFn = (
+  label: string,
+  pocketName: string,
+  amountAda: number | undefined,
+  fn: () => Promise<{ txHash: string } | any>,
+) => Promise<string | null>;
 
 export type ActivityEntry = {
   id: number;
@@ -81,7 +88,6 @@ export type ActivityEntry = {
 type PendingSpend = { row: PocketRow; recipient: string; amountAda: number };
 type Receipt = { txHash: string; amountAda: number; pocket: string; recipient: string };
 
-const TIER_NAMES = ["Child", "Elderly parent", "Agent helper"];
 const HEIR_HASH = "64448317…";
 const INHERITANCE_REGISTER =
   "addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2";
@@ -188,13 +194,7 @@ export default function App() {
     setPage("landing");
   }
 
-  /** Run a contract call, sign + submit, log it in this session's activity. Returns the tx hash or null. */
-  async function run(
-    label: string,
-    pocketName: string,
-    amountAda: number | undefined,
-    fn: () => Promise<{ txHash: string } | any>,
-  ): Promise<string | null> {
+  const run: RunFn = async (label, pocketName, amountAda, fn) => {
     setStatus(`${label}…`);
     try {
       const built = await fn();
@@ -209,7 +209,7 @@ export default function App() {
       setStatus(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
-  }
+  };
 
   const visiblePockets =
     view === "guardian"
@@ -331,82 +331,6 @@ export default function App() {
     .reduce((s, a) => s + (a.amountAda ?? 0), 0);
   const approvals = activities.filter((a) => a.label === "Approve spend" && a.status === "Recorded").length;
   const alerts = activities.filter((a) => a.status === "Rejected").length;
-
-  function pocketActions(row: PocketRow) {
-    const { utxo, datum } = row;
-    const tierName = TIER_NAMES[datum.tier];
-    return (
-      <div>
-        <div className="kg-btn-row">
-          <button
-            className="kg-btn kg-btn-danger"
-            onClick={() =>
-              run(datum.frozen ? "Unfreeze" : "Freeze", tierName, undefined, () =>
-                datum.frozen
-                  ? contract!.guardian.unfreezePocket(utxo)
-                  : contract!.guardian.freezePocket(utxo),
-              )
-            }
-          >
-            {datum.frozen ? "Unfreeze" : "Freeze"}
-          </button>
-          <button
-            className="kg-btn"
-            onClick={() => run("Refill +50 ADA", tierName, 50, () => contract!.guardian.refillPocket(utxo, 50_000_000n))}
-          >
-            Refill +50
-          </button>
-        </div>
-        <p className="kg-note">
-          Clean spends: {datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE} ·{" "}
-          {datum.pending ? "Recipient pending 24h unlock" : "No pending recipient"} ·{" "}
-          {datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
-        </p>
-        <input
-          className="kg-input"
-          placeholder="New recipient key hash (unlocks in 24h)"
-          value={newRecipient}
-          onChange={(e) => setNewRecipient(e.target.value)}
-        />
-        <button
-          className="kg-btn kg-btn-dark"
-          style={{ marginBottom: 8 }}
-          onClick={() =>
-            run("Add recipient", tierName, undefined, () =>
-              contract!.guardian.allowRecipientPocket(utxo, newRecipient.trim()),
-            )
-          }
-        >
-          Add recipient
-        </button>
-        <div className="kg-btn-row">
-          <button
-            className="kg-btn kg-btn-dark"
-            onClick={() => run("Request cap raise", tierName, undefined, () => contract!.guardian.requestCapRaisePocket(utxo))}
-          >
-            Request cap raise
-          </button>
-          <button
-            className="kg-btn kg-btn-dark"
-            onClick={() =>
-              run("Apply cap raise", tierName, undefined, () =>
-                contract!.guardian.applyCapRaisePocket(utxo, Math.round(Number(newCap) * 1_000_000)),
-              )
-            }
-          >
-            Apply {newCap} ADA cap
-          </button>
-          <input
-            className="kg-input kg-input-short"
-            placeholder="60"
-            value={newCap}
-            onChange={(e) => setNewCap(e.target.value)}
-          />
-        </div>
-        <p className="kg-note">Large spends (&gt;20 ADA): guardian co-sign, or a 2-of-3 family vote.</p>
-      </div>
-    );
-  }
 
   const sendRow =
     pockets.find((p) => p.utxo.input.txHash === sendTxHash) ?? visiblePockets[0] ?? pockets[0];
@@ -575,7 +499,19 @@ export default function App() {
                       setView(row.datum.tier === 0 ? "child" : row.datum.tier === 1 ? "grandma" : "agent");
                       setPage("pocket");
                     }}
-                    actions={contract ? pocketActions(row) : undefined}
+                    actions={
+                      contract ? (
+                        <PocketActions
+                          row={row}
+                          guardian={contract.guardian}
+                          run={run}
+                          newRecipient={newRecipient}
+                          onNewRecipient={setNewRecipient}
+                          newCap={newCap}
+                          onNewCap={setNewCap}
+                        />
+                      ) : undefined
+                    }
                   />
                 ))}
                 {contract && (
