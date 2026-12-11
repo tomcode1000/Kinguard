@@ -623,3 +623,25 @@ describe("activity search and pocket filter", () => {
     expect(await screen.findByText("Spend")).toBeTruthy();
   });
 });
+
+describe("receipt copy button", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("copies the real tx hash and reports it", async () => {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Spend" }));
+    await screen.findByText("Send ADA");
+    fireEvent.change(screen.getByPlaceholderText("Pay to address (allowlisted shop/seller)"), {
+      target: { value: "addr_test1qfake" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Amount in ADA"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review & Send" }));
+    await screen.findByText("Transaction Successful!");
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByText("Transaction hash copied.")).toBeTruthy();
+  });
+});
