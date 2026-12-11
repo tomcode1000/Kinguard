@@ -33,12 +33,11 @@ import {
 } from "./lib";
 import ViewTabs from "./components/ViewTabs";
 import BalanceBar from "./components/BalanceBar";
-import Logo from "./components/Logo";
 import Sidebar from "./components/Sidebar";
 import Landing from "./components/Landing";
 import Connect from "./components/Connect";
 import PocketCard from "./components/PocketCard";
-import ThemeToggle from "./components/ThemeToggle";
+import TopBar from "./components/TopBar";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -413,33 +412,16 @@ export default function App() {
 
   return (
     <div className="kg-shell">
-      <header className="kg-topbar">
-        <button type="button" className="kg-brand" onClick={() => goLanding()} aria-label="KinGuard home">
-          <Logo size={32} />
-          <span className="kg-wordmark">
-            Kin<em>Guard</em>
-          </span>
-        </button>
-        <div className="kg-topbar-spacer" />
-        {page === "landing" && (
-          <nav className="kg-nav-links" aria-label="Landing">
-            <button type="button" onClick={() => goLanding()}>Home</button>
-            <button type="button" onClick={() => goLanding("pockets")}>Features</button>
-            <button type="button" onClick={() => goLanding("rules")}>Security</button>
-            <button type="button" onClick={() => goLanding("proof")}>About</button>
-          </nav>
-        )}
-        <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "light" ? "dark" : "light")} />
-        {!connected ? (
-          <button className="kg-btn kg-connect" onClick={() => setPage("connect")}>
-            Connect Wallet
-          </button>
-        ) : (
-          <button type="button" className="kg-wallet-chip" onClick={() => setPage("welcome")} title={walletAddress}>
-            {walletAddress ? shortenAddress(walletAddress) : "Wallet"}
-          </button>
-        )}
-      </header>
+      <TopBar
+        page={page}
+        connected={connected}
+        walletAddress={walletAddress}
+        theme={theme}
+        onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
+        onHome={goLanding}
+        onConnect={() => setPage("connect")}
+        onWallet={() => setPage("welcome")}
+      />
 
       {!provider && <p className="kg-alert">Set VITE_DEMETER_API_KEY in .env.local first.</p>}
       {provider && !deployment && (
