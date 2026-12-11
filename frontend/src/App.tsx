@@ -46,6 +46,7 @@ import OverviewStats from "./components/OverviewStats";
 import PocketPage from "./components/PocketPage";
 import SendForm from "./components/SendForm";
 import ApproveCard from "./components/ApproveCard";
+import ReceiptCard from "./components/ReceiptCard";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -90,7 +91,7 @@ export type ActivityEntry = {
 };
 
 export type PendingSpend = { row: PocketRow; recipient: string; amountAda: number };
-type Receipt = { txHash: string; amountAda: number; pocket: string; recipient: string };
+export type Receipt = { txHash: string; amountAda: number; pocket: string; recipient: string };
 
 const HEIR_HASH = "64448317…";
 const INHERITANCE_REGISTER =
@@ -873,25 +874,12 @@ export default function App() {
             )}
 
             {page === "receipt" && receipt && (
-              <section className="kg-card kg-center">
-                <div className="kg-success-mark">✓</div>
-                <h1>Transaction Successful!</h1>
-                <p className="kg-lede">Your transaction has been processed.</p>
-                <p>Amount Sent: <strong>{ADA(Math.round(receipt.amountAda * 1_000_000))} ADA</strong></p>
-                <p>
-                  Transaction Hash: <code>{shortenHash(receipt.txHash)}</code>{" "}
-                  <button type="button" className="kg-copy-btn" onClick={() => copyText(receipt.txHash, "Transaction hash")}>
-                    Copy
-                  </button>
-                </p>
-                <p className="kg-muted">Pocket: {receipt.pocket} · Network: Cardano Preprod</p>
-                <button type="button" className="kg-btn" onClick={() => setPage("activity")}>
-                  View in Activity Log
-                </button>
-                <button type="button" className="kg-btn kg-btn-outline" style={{ marginTop: 8 }} onClick={() => setPage("overview")}>
-                  Back to Dashboard
-                </button>
-              </section>
+              <ReceiptCard
+                receipt={receipt}
+                onCopy={copyText}
+                onViewActivity={() => setPage("activity")}
+                onBackDashboard={() => setPage("overview")}
+              />
             )}
 
             {page === "create" && (
