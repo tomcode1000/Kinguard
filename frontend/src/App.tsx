@@ -45,6 +45,7 @@ import PocketActions from "./components/PocketActions";
 import OverviewStats from "./components/OverviewStats";
 import PocketPage from "./components/PocketPage";
 import SendForm from "./components/SendForm";
+import ApproveCard from "./components/ApproveCard";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -88,7 +89,7 @@ export type ActivityEntry = {
   status: "Recorded" | "Pending" | "Rejected";
 };
 
-type PendingSpend = { row: PocketRow; recipient: string; amountAda: number };
+export type PendingSpend = { row: PocketRow; recipient: string; amountAda: number };
 type Receipt = { txHash: string; amountAda: number; pocket: string; recipient: string };
 
 const HEIR_HASH = "64448317…";
@@ -856,42 +857,19 @@ export default function App() {
             )}
 
             {page === "approve" && pendingSpend && (
-              <section className="kg-card">
-                <h1>Approve Transaction</h1>
-                <p className="kg-lede">Review and confirm this transaction request.</p>
-                <p className="kg-muted">
-                  Requested by: <strong>{TIER_NAMES[pendingSpend.row.datum.tier]} Pocket</strong>
-                </p>
-                <p>Amount: {ADA(Math.round(pendingSpend.amountAda * 1_000_000))} ADA</p>
-                <p>Recipient: <code style={{ wordBreak: "break-all" }}>{shortenAddress(pendingSpend.recipient)}</code></p>
-                <p>Purpose: {pendingSpend.row.datum.tier === 2 ? "Bill Payment" : "Spend"}</p>
-                <p className="kg-muted">
-                  This transaction follows all security rules. Approving signs it with the guardian
-                  wallet.
-                </p>
-                <div className="kg-btn-row">
-                  <button
-                    className="kg-btn kg-btn-outline"
-                    onClick={() => {
-                      pushActivity({ label: "Approve spend", pocket: TIER_NAMES[pendingSpend.row.datum.tier], amountAda: pendingSpend.amountAda, status: "Rejected" });
-                      setPendingSpend(null);
-                      setPage("send");
-                      setStatus("Spend rejected by guardian.");
-                    }}
-                  >
-                    ✕ Reject
-                  </button>
-                  <button
-                    className="kg-btn"
-                    onClick={async () => {
-                      pushActivity({ label: "Approve spend", pocket: TIER_NAMES[pendingSpend.row.datum.tier], amountAda: pendingSpend.amountAda, status: "Recorded" });
-                      await doSpend(pendingSpend.row, pendingSpend.recipient, pendingSpend.amountAda);
-                    }}
-                  >
-                    ✓ Approve
-                  </button>
-                </div>
-              </section>
+              <ApproveCard
+                pendingSpend={pendingSpend}
+                onReject={() => {
+                  pushActivity({ label: "Approve spend", pocket: TIER_NAMES[pendingSpend.row.datum.tier], amountAda: pendingSpend.amountAda, status: "Rejected" });
+                  setPendingSpend(null);
+                  setPage("send");
+                  setStatus("Spend rejected by guardian.");
+                }}
+                onApprove={async () => {
+                  pushActivity({ label: "Approve spend", pocket: TIER_NAMES[pendingSpend.row.datum.tier], amountAda: pendingSpend.amountAda, status: "Recorded" });
+                  await doSpend(pendingSpend.row, pendingSpend.recipient, pendingSpend.amountAda);
+                }}
+              />
             )}
 
             {page === "receipt" && receipt && (
