@@ -113,7 +113,7 @@ just clean    # Remove build artifacts
 
 Test counts (verified 2026-12-11): on-chain Aiken **111 checks**,
 off-chain Vitest **136 passed, 1 skipped** (integration, needs a live
-devnet), frontend Vitest **41 passed**. Every rule in
+devnet), frontend Vitest **47 passed**. Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
 2 ADA passes / +1 lovelace fails (Aiken parameter test — the deployed
@@ -161,7 +161,7 @@ just -f frontend/Justfile dev      # one command: http://localhost:5173
 
 Then connect an Eternl wallet (preprod) in the browser and pick a view.
 Verified on Preprod 2026-12-10 (Day 2): `npm run build` passes; frontend
-Vitest 41 passed (all four views render, plus the large-spend gate, plus
+Vitest 47 passed (all four views render, plus the large-spend gate, plus
 connected-view tests for the Day 4 controls — panic freeze, curfew,
 cap raise, family vote, scam-shield status, plus boundary tests for the
 gate, empty states, frozen pockets and caps left);

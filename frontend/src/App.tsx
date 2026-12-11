@@ -328,7 +328,7 @@ export default function App() {
   const totalSpent = activities
     .filter((a) => a.label === "Spend" && a.status === "Recorded")
     .reduce((s, a) => s + (a.amountAda ?? 0), 0);
-  const approvals = activities.filter((a) => a.label === "Approve spend").length;
+  const approvals = activities.filter((a) => a.label === "Approve spend" && a.status === "Recorded").length;
   const alerts = activities.filter((a) => a.status === "Rejected").length;
 
   function pocketActions(row: PocketRow) {
@@ -357,7 +357,7 @@ export default function App() {
           </button>
         </div>
         <p className="kg-note">
-          Clean spends: {datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE} · Allowlist: {datum.allowlist.length} ·{" "}
+          Clean spends: {datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE} ·{" "}
           {datum.pending ? "Recipient pending 24h unlock" : "No pending recipient"} ·{" "}
           {datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
         </p>
