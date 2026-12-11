@@ -1,9 +1,10 @@
 import { mConStr0, serializeData } from "@meshsdk/core";
-import { settingsDatumToData } from "@contracts-library/meshjs";
+import { proposalTiming, settingsDatumToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
 import {
   decodeSettings,
+  PROPOSE_TTL_MS,
   protocolSettingsData,
   type SettingsDeployment,
   settingsRefFor,
@@ -105,5 +106,34 @@ describe("ProtocolSettings off-chain", () => {
     expect(settingsRefFor(DEPLOYMENT, 1).address).not.toBe(
       settingsRefFor(DEPLOYMENT, 0).address,
     );
+  });
+
+  it("pins the propose TTL at 3 minutes", () => {
+    expect(PROPOSE_TTL_MS).toBe(180_000);
+  });
+
+  it.each([
+    [0, 1_700_000_000_000],
+    [600_000, 1_700_000_600_000],
+  ])("proposalTiming: nextApply = validFrom + ttl + applyDelay (delay %s ms)", (applyDelay, expected) => {
+    const validFrom = 1_700_000_000_000 - 180_000;
+    expect(
+      proposalTiming({ validFrom, applyDelay, ttlMs: PROPOSE_TTL_MS }).nextApply,
+    ).toBe(expected);
+  });
+
+  it("decodes a pending pause with its apply time at the boundary", () => {
+    const applyAfter = 1_700_000_000_000;
+    const cbor = serializeData(
+      settingsDatumToData({
+        current: protocolSettingsData(false),
+        next: protocolSettingsData(true),
+        nextApply: applyAfter,
+      }),
+      "Mesh",
+    );
+    const decoded = decodeSettings(cbor);
+    expect(decoded.state).toEqual({ paused: false, pending: { paused: true, applyAfter } });
+    expect(decoded.datum.nextApply).toBe(applyAfter);
   });
 });
