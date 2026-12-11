@@ -208,12 +208,16 @@ validator guardian_gate(
             None -> False
           }
         let guardian_signs = list.has(tx.extra_signatories, pocket.guardian)
+        // Count each family member at most once: folding over the
+        // family list (not the signatures) means one member's signature
+        // appearing twice still counts as one vote. The old code folded
+        // over extra_signatories, so [member2, member2] reached quorum.
         let family_votes =
           list.foldl(
-            tx.extra_signatories,
+            pocket.family,
             0,
-            fn(signer, count) {
-              if list.has(pocket.family, signer) { count + 1 } else { count }
+            fn(member, count) {
+              if list.has(tx.extra_signatories, member) { count + 1 } else { count }
             },
           )
         let large = spent > large_spend_threshold
@@ -367,6 +371,23 @@ const test_time_saturday: Int = 1_797_102_000_000
 const test_time_friday_evening: Int = 1_797_015_600_000
 /// Friday 2026-12-11 12:00 UTC — a midday spend the next day.
 const test_time_noon_next_day: Int = 1_796_990_400_000
+/// Thursday 2026-12-10 06:59 UTC — one minute before the child curfew starts.
+const test_time_06_59: Int = 1_796_885_940_000
+/// Thursday 2026-12-10 20:59 UTC — one minute before the child curfew ends.
+const test_time_20_59: Int = 1_796_936_340_000
+/// Thursday 2026-12-10 21:01 UTC — one minute after the child curfew ends.
+const test_time_21_01: Int = 1_796_936_460_000
+/// Sunday 2026-12-13 19:00 UTC — a weekend evening.
+const test_time_sunday: Int = 1_797_188_400_000
+/// Monday 2026-12-14 00:00 UTC — the first minute of the working week.
+const test_time_monday_midnight: Int = 1_797_206_400_000
+/// Friday 2026-12-11 20:59 UTC — a weekday evening.
+const test_time_friday_20_59: Int = 1_797_022_740_000
+/// Saturday 2026-12-12 00:00 UTC — the first minute of the weekend.
+const test_time_saturday_midnight: Int = 1_797_033_600_000
+/// Friday 2026-12-11 18:59:59.999 UTC — 1 ms before the 24h shield /
+/// cap-raise delay that started Thursday 19:00.
+const test_time_1ms_before_delay: Int = 1_797_015_599_999
 
 const test_pocket = PocketDatum {
   owner: test_owner,
@@ -1731,5 +1752,764 @@ test success_spend_noon_next_day() {
     )
       |> with_settings(False)
       |> with_time(test_time_noon_next_day)
+  run_spend(tx)
+}
+
+// ----------------- STRESS TESTS (added 2026-12-11) -----------------
+// Boundary and just-past-boundary checks for the pocket validator.
+// Every test below is new: the pre-existing suite already covers the
+// 50/51 ADA per-tx cap, 150+50/51 daily cap, 2 ADA fee, zero spend,
+// negative continuation, 20/20+1 ADA threshold, guardian-only small
+// spend, per-tx-cap/tier/spent_today datum tampering, freeze/unfreeze,
+// refill, panic freeze by owner/guardian, shield allow/pending at the
+// delay, curfew 07:00/21:00/23:00/Saturday/Friday, cap-raise 9/10 and
+// apply at/before the delay, 101 ADA cap, no request, family vote
+// member2+member3 and 1-of-3, no validity range, no Settings reference.
+
+// --- Daily cap, second boundary: 190 + 10 = 200 exactly passes. ---
+test success_spend_daily_cap_190_plus_10_exactly_200() {
+  let pocket = PocketDatum { ..test_pocket, spent_today: 190_000_000 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 200_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test fail_spend_daily_cap_200_plus_1_ada() fail {
+  // 200 ADA already spent today + 1 ADA now = 201 > 200 daily cap.
+  let pocket = PocketDatum { ..test_pocket, spent_today: 200_000_000 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      99_000_000,
+      PocketDatum { ..pocket, spent_today: 201_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+// --- Wrong signer: a stranger's signature alone authorises nothing. ---
+test fail_small_spend_signed_by_stranger_only() fail {
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_stranger],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+// --- Family vote: every quorum shape. ---
+test success_large_spend_family_vote_guardian_plus_member2() {
+  // 30 ADA, guardian + member2: two of the three family members.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_guardian, test_member2],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test success_large_spend_family_vote_all_three() {
+  // 30 ADA, all three family members voting: a full quorum.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_guardian, test_member2, test_member3],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_large_spend_wrong_voter_stranger_plus_member() fail {
+  // 30 ADA, one family member plus a stranger: the stranger is not
+  // family, so this is still only one vote.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_stranger, test_member2],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_large_spend_duplicate_family_vote_counts_once() fail {
+  // 30 ADA, the same family member listed twice: one person is one
+  // vote, however many times their signature appears. Regression test
+  // for the duplicate-vote counting bug (see validator fix, 2026-12-11):
+  // the vote used to be counted per signature, so this passed.
+  let tx =
+    pocket_tx(
+      70_000_000,
+      PocketDatum { ..test_pocket, spent_today: 30_000_000 },
+      [test_member2, test_member2],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+// --- Wrong tier: tiers outside 0/1/2 fall through to the agent rule.
+// (Documented behaviour, not a rejection: the validator's curfew has
+// no tier-range check, so an unknown tier is treated like an agent —
+// weekday-only, no hour limit. See the report for the hardening note.)
+test success_tier_3_spends_like_agent_on_weekday() {
+  let pocket = PocketDatum { ..test_pocket, tier: 3 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test fail_tier_3_spend_on_saturday() fail {
+  let pocket = PocketDatum { ..test_pocket, tier: 3 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_saturday)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_tier_minus_1_spends_like_agent_on_weekday() {
+  let pocket = PocketDatum { ..test_pocket, tier: -1 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test fail_tier_minus_1_spend_on_saturday() fail {
+  let pocket = PocketDatum { ..test_pocket, tier: -1 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_saturday)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+// --- Continuation datum tampering: every remaining field. ---
+test fail_spend_continuation_changes_daily_cap() fail {
+  // The continuation datum quietly raises the daily cap 200 -> 250 ADA.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        daily_cap: 250_000_000,
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_changes_owner() fail {
+  // The continuation datum swaps the owner to the stranger.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        owner: test_stranger,
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_changes_guardian() fail {
+  // The continuation datum swaps the guardian to the stranger.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        guardian: test_stranger,
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_flips_frozen_flag() fail {
+  // The spend itself flips the pocket to frozen in the continuation.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        frozen: True,
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_wrong_clean_spends() fail {
+  // A 10 ADA spend must earn a clean spend (0 -> 1); the continuation
+  // claims it stayed at 0, hiding the child's progress.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 0 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_changes_allowlist() fail {
+  // The continuation datum empties the allowlist mid-spend.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        allowlist: [],
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_changes_family() fail {
+  // The continuation datum swaps member3 for the stranger, so a future
+  // "family vote" could be cast by an outsider.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        family: [test_guardian, test_member2, test_stranger],
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_continuation_changes_pending() fail {
+  // The continuation datum invents a pending recipient (the stranger)
+  // that the guardian never added.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum {
+        ..test_pocket,
+        pending: Some(PendingRecipient {
+          hash: test_stranger,
+          added_at: 1_796_929_200_000,
+        }),
+        spent_today: 10_000_000,
+        clean_spends: 1,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+// --- Frozen and globally paused at the same time. ---
+test fail_spend_frozen_and_paused_together() fail {
+  let pocket = PocketDatum { ..test_pocket, frozen: True }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(True)
+  run_spend_with(pocket, tx)
+}
+
+// --- Curfew edges, minute by minute. ---
+test fail_child_spend_at_06_59() fail {
+  // Child pocket, Thursday 06:59 UTC — one minute before curfew starts.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_06_59)
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test success_child_spend_at_20_59() {
+  // Child pocket, Thursday 20:59 UTC — the last minute inside curfew.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_20_59)
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_child_spend_at_21_01() fail {
+  // Child pocket, Thursday 21:01 UTC — one minute past curfew end.
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_21_01)
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_agent_spend_on_sunday() fail {
+  // Agent pocket, Sunday 19:00 UTC — agents work weekdays only.
+  let pocket = PocketDatum { ..test_pocket, tier: 2 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_sunday)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_agent_spend_monday_00_00() {
+  // Agent pocket, Monday 00:00 UTC — the first minute of the working
+  // week; agents have a weekday rule, not an hour rule.
+  let pocket = PocketDatum { ..test_pocket, tier: 2 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_monday_midnight)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_agent_spend_friday_20_59() {
+  // Agent pocket, Friday 20:59 UTC — a weekday evening, still allowed.
+  let pocket = PocketDatum { ..test_pocket, tier: 2 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_friday_20_59)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test fail_agent_spend_saturday_00_00() fail {
+  // Agent pocket, Saturday 00:00 UTC — the weekend starts at midnight.
+  let pocket = PocketDatum { ..test_pocket, tier: 2 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_saturday_midnight)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_elder_spend_on_saturday() {
+  // Elderly pocket, Saturday 19:00 UTC — no curfew for grandma, and
+  // no weekday rule either.
+  let pocket = PocketDatum { ..test_pocket, tier: 1 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_saturday)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+// --- Scam shield edges. ---
+test fail_spend_to_pending_recipient_1ms_before_delay() fail {
+  // The guardian added the stranger Thursday 19:00; the spend is
+  // Friday 18:59:59.999 — 1 ms before the 24h delay has passed.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      pending: Some(PendingRecipient {
+        hash: test_stranger,
+        added_at: 1_796_929_200_000,
+      }),
+    }
+  let tx =
+    spend_tx_to(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+      test_stranger,
+    )
+      |> with_time(test_time_1ms_before_delay)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test success_spend_to_allowlisted_stranger_owner_only() {
+  // A stranger the guardian put on the allowlist pays normally, with
+  // the owner's signature alone — no live guardian co-sign needed.
+  let pocket =
+    PocketDatum { ..test_pocket, allowlist: [test_owner, test_guardian, test_stranger] }
+  let tx =
+    spend_tx_to(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+      test_stranger,
+    )
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+test fail_spend_to_script_address_payout() fail {
+  // The payout goes to a script address, which has no payment key
+  // hash: the shield cannot allowlist it and the guardian did not
+  // co-sign, so the spend is refused.
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [pocket_input(100_000_000)],
+      outputs: [
+        Output {
+          address: address.from_script(
+            #"33333333333333333333333333333333333333333333333333333333",
+          ),
+          value: from_lovelace(10_000_000),
+          datum: NoDatum,
+          reference_script: None,
+        },
+        Output {
+          address: pocket_address(),
+          value: from_lovelace(90_000_000),
+          datum: InlineDatum(
+            PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+          ),
+          reference_script: None,
+        },
+      ],
+      extra_signatories: [test_owner],
+      fee: 1_000_000,
+      validity_range: between(test_time, test_time + 600_000),
+    }
+      |> with_settings(False)
+  run_spend(tx)
+}
+
+test fail_spend_to_other_address_while_pending_open() fail {
+  // A pending recipient unlocks only that one address: paying a
+  // different stranger (member2, not allowlisted) while the stranger's
+  // pending entry is open is still refused without the guardian.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      pending: Some(PendingRecipient {
+        hash: test_stranger,
+        added_at: 1_796_929_200_000,
+      }),
+    }
+  let tx =
+    spend_tx_to(
+      100_000_000,
+      pocket,
+      90_000_000,
+      PocketDatum { ..pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      1_000_000,
+      test_member2,
+    )
+      |> with_time(test_time_friday_evening)
+      |> with_settings(False)
+  run_spend_with(pocket, tx)
+}
+
+// --- Panic freeze: a stranger cannot freeze someone else's pocket. ---
+test fail_stranger_cannot_panic_freeze() fail {
+  let tx =
+    pocket_tx(
+      100_000_000,
+      PocketDatum { ..test_pocket, frozen: True },
+      [test_stranger],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action(PanicFreeze, tx)
+}
+
+// --- AllowRecipient overwrites an earlier pending recipient. ---
+test success_guardian_overwrites_pending_recipient() {
+  // The stranger was pending since Thursday 19:00; the guardian now
+  // replaces them with member2, stamped at the current time.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      pending: Some(PendingRecipient {
+        hash: test_stranger,
+        added_at: 1_796_929_200_000,
+      }),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        pending: Some(PendingRecipient {
+          hash: test_member2,
+          added_at: 1_796_929_200_000,
+        }),
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action_with(pocket, AllowRecipient(test_member2), tx)
+}
+
+// --- RequestCapRaise: only the guardian may ask. ---
+test fail_owner_cannot_request_cap_raise() fail {
+  let pocket = PocketDatum { ..test_pocket, clean_spends: 10 }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum { ..pocket, cap_raise_requested_at: Some(1_796_929_200_000) },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_settings(False)
+  run_action_with(pocket, RequestCapRaise, tx)
+}
+
+// --- ApplyCapRaise edges. ---
+test fail_cap_raise_apply_1ms_before_delay() fail {
+  // Requested Thursday 19:00, applied Friday 18:59:59.999 — 1 ms early.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        per_tx_cap: 60_000_000,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_time(test_time_1ms_before_delay)
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(60_000_000), tx)
+}
+
+test fail_cap_raise_apply_same_cap_as_old() fail {
+  // A "raise" to the same 50 ADA cap is not a raise.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_time(test_time_friday_evening)
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(50_000_000), tx)
+}
+
+test success_cap_raise_apply_to_exactly_100_ada() {
+  // A raise to exactly the 100 ADA hard maximum is allowed.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        per_tx_cap: 100_000_000,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_guardian],
+      1_000_000,
+    )
+      |> with_time(test_time_friday_evening)
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(100_000_000), tx)
+}
+
+test fail_cap_raise_apply_by_owner() fail {
+  // Only the guardian may apply a cap raise, even after the delay.
+  let pocket =
+    PocketDatum {
+      ..test_pocket,
+      clean_spends: 10,
+      cap_raise_requested_at: Some(1_796_929_200_000),
+    }
+  let tx =
+    spend_tx(
+      100_000_000,
+      pocket,
+      100_000_000,
+      PocketDatum {
+        ..pocket,
+        per_tx_cap: 60_000_000,
+        cap_raise_requested_at: None,
+        clean_spends: 0,
+      },
+      [test_owner],
+      1_000_000,
+    )
+      |> with_time(test_time_friday_evening)
+      |> with_settings(False)
+  run_action_with(pocket, ApplyCapRaise(60_000_000), tx)
+}
+
+// --- Fee floor: a zero fee is within the 2 ADA cap. ---
+test success_spend_with_zero_fee() {
+  let tx =
+    pocket_tx(
+      90_000_000,
+      PocketDatum { ..test_pocket, spent_today: 10_000_000, clean_spends: 1 },
+      [test_owner],
+      0,
+    )
+      |> with_settings(False)
   run_spend(tx)
 }
