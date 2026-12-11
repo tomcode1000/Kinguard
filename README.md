@@ -132,7 +132,7 @@ just clean    # Remove build artifacts
 
 Test counts (verified 2026-12-11): on-chain Aiken **111 checks**,
 off-chain Vitest **191 passed, 1 skipped** (integration, needs a live
-devnet), frontend Vitest **47 passed**. Every rule in
+devnet), frontend Vitest **58 passed** (360 checks total). Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
 2 ADA passes / +1 lovelace fails (Aiken parameter test — the deployed
@@ -236,6 +236,8 @@ Free tier: 5 requests/second, about 430,000/day [16]. No real key is
 committed anywhere; `.env.example` holds placeholders only.
 
 ## For judges — proof table
+
+Feature pages with the full proof for each rule: [`docs/features/caps-and-cosign.md`](docs/features/caps-and-cosign.md), [`docs/features/freeze-and-pause.md`](docs/features/freeze-and-pause.md), [`docs/features/panic-freeze.md`](docs/features/panic-freeze.md), [`docs/features/scam-shield.md`](docs/features/scam-shield.md), [`docs/features/curfew.md`](docs/features/curfew.md), [`docs/features/inheritance.md`](docs/features/inheritance.md), [`docs/features/growing-caps.md`](docs/features/growing-caps.md), [`docs/features/family-vote.md`](docs/features/family-vote.md). Architecture and threat model: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 | Claim | Proof |
 |---|---|
