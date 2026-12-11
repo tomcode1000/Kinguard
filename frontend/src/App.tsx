@@ -8,12 +8,6 @@ import {
   DAILY_CAP,
   MAX_FEE,
   LARGE_SPEND_THRESHOLD,
-  SHIELD_DELAY_MS,
-  CLEAN_SPENDS_FOR_RAISE,
-  MAX_PER_TX_CAP,
-  withinCurfew,
-  payoutKeyHash,
-  isShieldedPayout,
   type PocketDatum,
   type SettingsDeployment,
 } from "kinguard-off-chain";
@@ -26,8 +20,6 @@ import {
   initialTheme,
   pocketBalance,
   TIER_NAMES,
-  HEIR_HASH,
-  INHERITANCE_REGISTER,
   shortenAddress,
   shortenHash,
   type Page,
@@ -36,7 +28,6 @@ import {
   type View,
 } from "./lib";
 import ViewTabs from "./components/ViewTabs";
-import BalanceBar from "./components/BalanceBar";
 import Sidebar from "./components/Sidebar";
 import Landing from "./components/Landing";
 import Connect from "./components/Connect";
