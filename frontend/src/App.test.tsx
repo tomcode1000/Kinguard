@@ -385,14 +385,14 @@ describe("settings, security and create pocket", () => {
     await enterApp();
     clickSection("Settings");
     expect(await screen.findByText("Spending Rules")).toBeTruthy();
-    expect(screen.getByText(/Per-transaction cap: 50\.00 ADA/)).toBeTruthy();
+    expect(screen.getByText(/Cap per transaction: 50\.00 ADA/)).toBeTruthy();
     expect(screen.getByText(/Per-day cap: 200\.00 ADA/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Curfew" }));
-    expect(screen.getByText(/Child: 07:00–21:00 UTC/)).toBeTruthy();
+    expect(screen.getByText(/Child: 07:00 to 21:00 UTC/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Inheritance" }));
     expect(screen.getByText(/90 days/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Family Voting" }));
-    expect(screen.getByText(/2-of-3/)).toBeTruthy();
+    expect(screen.getByText(/2 of 3/)).toBeTruthy();
   });
 
   it("security page has pause all and the real rules", async () => {
@@ -407,7 +407,7 @@ describe("settings, security and create pocket", () => {
     await enterApp();
     fireEvent.click(screen.getByRole("button", { name: /Create a pocket/ }));
     expect(await screen.findByText("Create a Pocket")).toBeTruthy();
-    expect(screen.getByText(/Spending Limit \(Daily\): 200\.00 ADA/)).toBeTruthy();
+    expect(screen.getByText(/Spending limit per day: 200\.00 ADA/)).toBeTruthy();
   });
 
   it("child view panic freeze calls the contract and reports the tx hash", async () => {
@@ -682,7 +682,7 @@ describe("settings allowlist tab", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Allowlist" }));
     expect(await screen.findByRole("heading", { name: "Allowlist" })).toBeTruthy();
     expect(screen.getAllByText(/2 addresses/)).toHaveLength(2);
-    expect(screen.getByText("Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24h.")).toBeTruthy();
+    expect(screen.getByText("Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24 hours.")).toBeTruthy();
   });
 });
 
@@ -696,7 +696,7 @@ describe("security inheritance card", () => {
     clickSection("Security");
     expect(await screen.findByText("Inheritance")).toBeTruthy();
     expect(screen.getByText(/Guardian inactive for 90 days/)).toBeTruthy();
-    expect(screen.getByText(/30-day wait before claim/)).toBeTruthy();
+    expect(screen.getByText(/Wait of 30 days before claim/)).toBeTruthy();
     expect(screen.getAllByText(/Any family member can veto/)).toHaveLength(2);
   });
 });

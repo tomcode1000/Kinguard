@@ -30,7 +30,7 @@ export default function ReceiptCard({
           Copy
         </button>
       </p>
-      <p className="kg-muted">Pocket: {receipt.pocket} · Network: Cardano Preprod</p>
+      <p className="kg-muted">Pocket: {receipt.pocket}. Network: Cardano Preprod</p>
       <button type="button" className="kg-btn" onClick={onViewActivity}>
         View in Activity Log
       </button>

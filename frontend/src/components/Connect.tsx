@@ -17,7 +17,9 @@ export default function Connect({
       <p className="kg-lede">
         Link a Cardano wallet to access your family wallet and start managing pockets.
       </p>
-      <p className="kg-muted">✓ Secure and non-custodial · ✓ Works with Eternl &amp; Nami · ✓ Your keys, your control</p>
+      <p className="kg-muted">✓ Secure and non-custodial</p>
+      <p className="kg-muted">✓ Works with Eternl and Nami</p>
+      <p className="kg-muted">✓ Your keys, your control</p>
       <section className="kg-card">
         <h2>Choose Your Wallet</h2>
         <button type="button" className="kg-wallet-opt" onClick={() => onSelect("eternl")}>

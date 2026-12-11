@@ -77,7 +77,7 @@ export default function CreatePocketForm({
         ))}
       </div>
       <p className="kg-note">
-        Spending Limit (Daily): {ADA(DAILY_CAP)} ADA · Per transaction: {ADA(PER_TX_CAP)} ADA
+        Spending limit per day: {ADA(DAILY_CAP)} ADA. Per transaction: {ADA(PER_TX_CAP)} ADA
       </p>
       <div className="kg-btn-row">
         <button type="button" className="kg-btn kg-btn-outline" onClick={onBack}>
