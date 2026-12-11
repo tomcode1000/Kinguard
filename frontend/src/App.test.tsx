@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 
 import App, { largeSpendMessage, needsGuardianApproval } from "./App";
+import { GuardianContract } from "kinguard-off-chain";
 
 // The app imports the off-chain package (MeshJS) and @meshsdk/core.
 // Smoke tests must not need a wallet, a chain, or Demeter: stub both.
@@ -14,7 +15,7 @@ vi.mock("kinguard-off-chain", () => {
     tier: 0,
     perTxCap: 50_000_000,
     dailyCap: 200_000_000,
-    spentToday: 0,
+    spentToday: 45_000_000,
     frozen: false,
     cleanSpends: 10,
     allowlist: ["aa".repeat(28), "bb".repeat(28)],
@@ -22,7 +23,7 @@ vi.mock("kinguard-off-chain", () => {
     pending: { hash: "ee".repeat(28), addedAt: Date.now() - 1000 },
     capRaiseRequestedAt: Date.now() - 1000,
   };
-  const datumAgent = { ...datumChild, tier: 2, cleanSpends: 3, pending: null, capRaiseRequestedAt: null };
+  const datumAgent = { ...datumChild, tier: 2, cleanSpends: 3, pending: null, capRaiseRequestedAt: null, frozen: true };
   const fakeUtxo = (txHash: string) => ({
     input: { txHash, outputIndex: 0 },
     output: {
@@ -177,5 +178,218 @@ describe("Day 4 controls (connected, with stubbed pockets)", () => {
     expect(screen.getAllByText(/2-of-3 family vote/)).toHaveLength(2);
     expect(screen.getByText("Inheritance")).toBeTruthy();
     expect(screen.getByText(/Protocol not paused/)).toBeTruthy();
+  });
+});
+
+describe("large-spend gate boundaries (pure logic)", () => {
+  it("needs no approval for 0 ADA", () => {
+    expect(needsGuardianApproval(0)).toBe(false);
+    expect(largeSpendMessage("child", 0)).toBeNull();
+    expect(largeSpendMessage("grandma", 0)).toBeNull();
+  });
+
+  it("needs no approval for negative amounts", () => {
+    expect(needsGuardianApproval(-5)).toBe(false);
+    expect(needsGuardianApproval(-0.01)).toBe(false);
+    expect(largeSpendMessage("agent", -5)).toBeNull();
+  });
+
+  it("needs approval for a huge 1000 ADA spend", () => {
+    expect(needsGuardianApproval(1000)).toBe(true);
+    expect(largeSpendMessage("child", 1000)).toBe(
+      "Over 20 ADA — the guardian needs to approve this.",
+    );
+    expect(largeSpendMessage("grandma", 1000)).toBe(
+      "Over 20 ADA — ask your son or daughter to approve this.",
+    );
+  });
+
+  it("asks the guardian in the guardian view too", () => {
+    expect(largeSpendMessage("guardian", 30)).toBe(
+      "Over 20 ADA — the guardian needs to approve this.",
+    );
+  });
+
+  it("needs no approval just under 20 ADA", () => {
+    expect(needsGuardianApproval(19.99)).toBe(false);
+    expect(largeSpendMessage("child", 19.99)).toBeNull();
+  });
+
+  it("needs no approval at exactly 20 ADA in every view", () => {
+    for (const view of ["guardian", "child", "grandma", "agent"] as const) {
+      expect(needsGuardianApproval(20)).toBe(false);
+      expect(largeSpendMessage(view, 20)).toBeNull();
+    }
+  });
+});
+
+describe("empty states and view switching (no wallet)", () => {
+  it("shows the grandma empty state", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "grandma" }));
+    expect(screen.getByText("My pocket")).toBeTruthy();
+    expect(screen.getByText("No pocket yet. Ask the guardian to create one.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Panic freeze/ })).toBeNull();
+  });
+
+  it("shows the agent empty state", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    expect(screen.getByText("Agent pocket")).toBeTruthy();
+    expect(screen.getByText("No pocket yet. Ask the guardian to create one.")).toBeTruthy();
+  });
+
+  it("connects the wallet, then disconnects again", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect wallet (Eternl)" }));
+    expect(await screen.findByText("Wallet connected.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(screen.getByRole("button", { name: "Connect wallet (Eternl)" })).toBeTruthy();
+  });
+
+  it("switching views back and forth keeps the guardian view state", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    expect(screen.getByText("My pocket money")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "grandma" }));
+    expect(screen.getByText("My pocket")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    expect(screen.getByText("Agent pocket")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "guardian" }));
+    expect(screen.getByText("All pockets")).toBeTruthy();
+    expect(screen.getByText("No pockets yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect wallet (Eternl)" })).toBeTruthy();
+  });
+});
+
+describe("connected views: balances, freeze, scam shield, gates", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  async function connectAndLoad() {
+    vi.stubEnv("VITE_DEMETER_API_KEY", "testkey");
+    vi.stubEnv("VITE_SETTINGS_SEED_TX", "aa".repeat(32));
+    vi.stubEnv("VITE_SETTINGS_SEED_INDEX", "0");
+    vi.stubEnv("VITE_SETTINGS_AUTH_KEY_HASH", "bb".repeat(28));
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect wallet (Eternl)" }));
+    await screen.findByText("All pockets");
+    await screen.findByText(/Clean spends: 10\/10/);
+  }
+
+  it("grandma view shows the empty state (no tier-1 pocket in the stub)", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "grandma" }));
+    expect(screen.getByText("My pocket")).toBeTruthy();
+    expect(screen.getByText("No pocket yet. Ask the guardian to create one.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Panic freeze/ })).toBeNull();
+  });
+
+  it("child view panic freeze calls the contract and reports the tx hash", async () => {
+    const spy = vi.spyOn(GuardianContract.prototype, "panicFreezePocket");
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Panic freeze/ }));
+    expect(await screen.findByText(/^Panic freeze: f{64}$/)).toBeTruthy();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("agent view also has a panic freeze button that calls the contract", async () => {
+    const spy = vi.spyOn(GuardianContract.prototype, "panicFreezePocket");
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Panic freeze/ }));
+    expect(await screen.findByText(/^Panic freeze: f{64}$/)).toBeTruthy();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("child view blocks a 30 ADA spend at the UI gate", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    fireEvent.change(screen.getByPlaceholderText("Amount in ADA"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Spend" }));
+    expect(
+      await screen.findByText("Over 20 ADA — the guardian needs to approve this."),
+    ).toBeTruthy();
+  });
+
+  it("agent view blocks a 25 ADA bill at the UI gate", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    fireEvent.change(screen.getByPlaceholderText("Amount in ADA"), { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pay bill" }));
+    expect(
+      await screen.findByText("Over 20 ADA — the guardian needs to approve this."),
+    ).toBeTruthy();
+  });
+
+  it("child view shows balance and caps left after 45 ADA spent today", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    expect(await screen.findByText("100.00 ADA")).toBeTruthy();
+    expect(
+      screen.getByText(/Left today: 155\.00 ADA · per tx max: 50\.00 ADA/),
+    ).toBeTruthy();
+  });
+
+  it("agent view shows the frozen pocket state", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    expect(await screen.findByText(/FROZEN/)).toBeTruthy();
+    expect(screen.getByText(/Left today: 155\.00 ADA/)).toBeTruthy();
+  });
+
+  it("guardian view shows Freeze for the child pocket and Unfreeze for the frozen agent pocket", async () => {
+    await connectAndLoad();
+    expect(await screen.findAllByRole("button", { name: "Freeze" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Unfreeze" })).toHaveLength(1);
+    expect(screen.getAllByText(/FROZEN/)).toHaveLength(1);
+  });
+
+  it("guardian view shows scam-shield state per pocket", async () => {
+    await connectAndLoad();
+    expect(await screen.findByText(/Recipient pending 24h unlock/)).toBeTruthy();
+    expect(screen.getAllByText(/No pending recipient/)).toHaveLength(1);
+    expect(screen.getAllByText(/Allowlist: 2/)).toHaveLength(2);
+  });
+
+  it("guardian view shows cap-raise state per pocket", async () => {
+    await connectAndLoad();
+    expect(await screen.findByText(/Clean spends: 3\/10/)).toBeTruthy();
+    expect(screen.getAllByText(/No cap raise open/)).toHaveLength(1);
+    expect(screen.getByText(/Cap raise requested/)).toBeTruthy();
+  });
+
+  it("protocol pause state is visible in the child view too", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    expect(await screen.findByText(/Protocol not paused/)).toBeTruthy();
+  });
+
+  it("switching views back and forth keeps loaded pockets and typed amounts", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    await screen.findByText(/Clean spends: 10\/10/);
+    fireEvent.change(screen.getByPlaceholderText("Amount in ADA"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    await screen.findByText(/Clean spends: 3\/10/);
+    expect((screen.getByPlaceholderText("Amount in ADA") as HTMLInputElement).value).toBe("15");
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    expect((screen.getByPlaceholderText("Amount in ADA") as HTMLInputElement).value).toBe("15");
+    expect(screen.getByText(/Clean spends: 10\/10/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "guardian" }));
+    expect(screen.getByText("All pockets")).toBeTruthy();
+    expect(screen.getByText(/Clean spends: 10\/10/)).toBeTruthy();
+    expect(screen.getByText(/Clean spends: 3\/10/)).toBeTruthy();
+  });
+
+  it("child view shows the 24h scam-shield unlock time for the pending recipient", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    const unlock = await screen.findByText(/New recipient unlocks/);
+    expect(unlock.textContent).toMatch(/New recipient unlocks .+/);
   });
 });
