@@ -393,3 +393,57 @@ describe("connected views: balances, freeze, scam shield, gates", () => {
     expect(unlock.textContent).toMatch(/New recipient unlocks .+/);
   });
 });
+
+describe("redesigned layout (black + lime, bottom tabs)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  async function connectAndLoad() {
+    vi.stubEnv("VITE_DEMETER_API_KEY", "testkey");
+    vi.stubEnv("VITE_SETTINGS_SEED_TX", "aa".repeat(32));
+    vi.stubEnv("VITE_SETTINGS_SEED_INDEX", "0");
+    vi.stubEnv("VITE_SETTINGS_AUTH_KEY_HASH", "bb".repeat(28));
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect wallet (Eternl)" }));
+    await screen.findByText("All pockets");
+    await screen.findByText(/Clean spends: 10\/10/);
+  }
+
+  it("has one bottom tab bar with aria-current on the active view", () => {
+    const { container } = render(<App />);
+    expect(container.querySelector("nav[aria-label='Views']")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    expect(screen.getByRole("button", { name: "child" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(screen.getByRole("button", { name: "guardian" }).getAttribute("aria-current")).toBeNull();
+  });
+
+  it("guardian overview totals the stubbed pockets", async () => {
+    await connectAndLoad();
+    expect(screen.getByText("Total in pockets")).toBeTruthy();
+    expect(screen.getByText("200.00 ADA")).toBeTruthy();
+  });
+
+  it("child view shows a left-today progress bar", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    const bar = await screen.findByRole("progressbar", { name: "Left today" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("78");
+  });
+
+  it("frozen badge is a text badge, not colour alone", async () => {
+    await connectAndLoad();
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    const badge = await screen.findByText("FROZEN");
+    expect(badge.className).toContain("kg-badge-frozen");
+  });
+
+  it("grandma view uses the large-text layout", () => {
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "grandma" }));
+    expect(container.querySelector(".kg-view-grandma")).toBeTruthy();
+  });
+});
