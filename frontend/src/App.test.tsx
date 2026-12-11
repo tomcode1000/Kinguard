@@ -577,3 +577,22 @@ describe("send quick amounts (Max / 25% / 50%)", () => {
     expect((screen.getByPlaceholderText("Amount in ADA") as HTMLInputElement).value).toBe("12.50");
   });
 });
+
+describe("send rule checks", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("flags an amount over the per-tx cap and passes a valid amount", async () => {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Spend" }));
+    await screen.findByText("Send ADA");
+    const amount = screen.getByPlaceholderText("Amount in ADA");
+    fireEvent.change(amount, { target: { value: "60" } });
+    expect(screen.getByText(/Per-transaction cap 50\.00 ADA/).textContent).toMatch(/^\u2717/);
+    fireEvent.change(amount, { target: { value: "10" } });
+    expect(screen.getByText(/Per-transaction cap 50\.00 ADA/).textContent).toMatch(/^\u2713/);
+  });
+});
