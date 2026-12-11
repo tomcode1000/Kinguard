@@ -33,3 +33,12 @@ paths (verified by the build script).
 - The extension was not loaded in a real Chrome in this session (no
   browser on the VM); it was validated by manifest/JSON checks and a
   successful frontend build. Load it in Chrome to try the popup.
+
+## Popup size and layout
+
+- Popup: 360 x 600 px, the same React app as the web frontend.
+- Light theme is the default; the dark switch in the top bar persists in
+  `localStorage`. Bottom tabs switch the four views (guardian / child /
+  grandma / agent); the sidebar becomes section chips on narrow screens.
+- Rebuild after any frontend change: `./build.sh` (or `--no-build` to reuse
+  an existing `frontend/dist`). `extension/app/` is generated and gitignored.
