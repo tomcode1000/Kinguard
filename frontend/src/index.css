@@ -1,18 +1,52 @@
-/* KinGuard theme — black card, lime accent. Short words, big touch targets. */
-:root {
-  --bg: #0a0a0a;
-  --card: #111111;
-  --card-2: #171717;
-  --line: #262626;
-  --text: #ffffff;
-  --muted: #a3a3a3;
-  --lime: #a3e635;
-  --lime-soft: #bef264;
-  --lime-ink: #1a2e05;
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap");
+
+/* KinGuard theme — Figma style guide. LIGHT is the default theme. */
+:root,
+html[data-theme="light"] {
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --card-2: #f1f5f9;
+  --line: #e2e8f0;
+  --text: #0b0b0b;
+  --muted: #475569;
+  --lime: #39ff14;
+  --lime-ink: #0b0b0b;
+  --green: #1e7a0c;
+  --green-soft: #dcfce7;
   --red: #ef4444;
   --red-dark: #b91c1c;
-  --amber: #fbbf24;
+  --red-soft: #fee2e2;
+  --amber: #b45309;
+  --amber-soft: #fef3c7;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
+  --success: #15803d;
+  --success-soft: #dcfce7;
   --radius: 16px;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+html[data-theme="dark"] {
+  --bg: #0b0b0b;
+  --card: #1f1f1f;
+  --card-2: #171717;
+  --line: #2a2a2a;
+  --text: #f8fafc;
+  --muted: #a3a3a3;
+  --lime: #39ff14;
+  --lime-ink: #0b0b0b;
+  --green: #4ade80;
+  --green-soft: #052e16;
+  --red: #ef4444;
+  --red-dark: #b91c1c;
+  --red-soft: #450a0a;
+  --amber: #f59e0b;
+  --amber-soft: #451a03;
+  --info: #3b82f6;
+  --info-soft: #172554;
+  --success: #22c55e;
+  --success-soft: #052e16;
+  --shadow: none;
 }
 
 * { box-sizing: border-box; }
@@ -21,66 +55,180 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 button { font-family: inherit; }
 input, select { font-family: inherit; }
+a { color: var(--green); }
 
-/* App shell: phone-first, centred on desktop. Room at the bottom for the tab bar. */
+/* ---------- Shell & layout ---------- */
 .kg-shell {
-  max-width: 480px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 16px 96px;
+  padding: 0 16px 120px;
   min-height: 100vh;
 }
+.kg-layout { display: block; }
+.kg-content { min-width: 0; }
 
-/* Sticky top bar: wordmark left, wallet button right. */
+@media (min-width: 960px) {
+  .kg-layout { display: flex; gap: 24px; }
+  .kg-content { flex: 1; }
+  .kg-shell { padding-bottom: 48px; }
+}
+
+/* ---------- Top bar ---------- */
 .kg-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 14px 0;
+  padding: 12px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
-.kg-wordmark {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  margin: 0;
+.kg-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
 }
-.kg-wordmark span { color: var(--lime); }
-.kg-wordmark::after { content: "."; color: var(--lime); }
-
-/* Compact wallet button in the top bar (not a full-width action). */
-.kg-connect { width: auto; min-height: 40px; font-size: 14px; padding: 8px 14px; }
-
-.kg-tagline {
+.kg-wordmark { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; margin: 0; }
+.kg-wordmark em { font-style: normal; color: var(--green); }
+html[data-theme="dark"] .kg-wordmark em { color: var(--lime); }
+.kg-topbar-spacer { flex: 1; }
+.kg-nav-links { display: none; gap: 20px; }
+.kg-nav-links button {
+  background: none;
+  border: none;
   color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.kg-nav-links button:hover { color: var(--text); }
+@media (min-width: 760px) {
+  .kg-nav-links { display: flex; }
+}
+.kg-theme-toggle {
+  min-height: 40px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
   font-size: 13px;
-  margin: 12px 0 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kg-connect { width: auto; min-height: 40px; font-size: 14px; padding: 8px 16px; }
+.kg-wallet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-/* Bottom tab bar: the only view switcher (one set of buttons, by design). */
+/* ---------- Sidebar (desktop) ---------- */
+.kg-sidebar {
+  display: none;
+  width: 220px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 76px;
+  align-self: flex-start;
+}
+@media (min-width: 960px) {
+  .kg-sidebar { display: block; }
+}
+.kg-side-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  margin-bottom: 4px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.kg-side-btn[aria-current="page"] { background: var(--lime); color: var(--lime-ink); }
+.kg-side-foot {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Section chips (mobile): the same 5 sections, horizontal scroll. */
+.kg-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 0;
+}
+@media (min-width: 960px) {
+  .kg-chips { display: none; }
+}
+.kg-chip {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kg-chip[aria-current="page"] { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
+
+/* ---------- Bottom view tabs (mobile) ---------- */
 .kg-tabs {
   position: fixed;
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
-  max-width: 480px;
+  max-width: 560px;
   display: flex;
   gap: 4px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  background: rgba(10, 10, 10, 0.96);
+  background: var(--card);
   border-top: 1px solid var(--line);
-  z-index: 10;
+  z-index: 20;
+}
+@media (min-width: 960px) {
+  .kg-tabs { display: none; }
 }
 .kg-tab {
   flex: 1;
@@ -94,25 +242,40 @@ input, select { font-family: inherit; }
   text-transform: capitalize;
   cursor: pointer;
 }
-.kg-tab[aria-current="page"] {
-  background: var(--lime);
-  color: var(--lime-ink);
-}
+.kg-tab[aria-current="page"] { background: var(--lime); color: var(--lime-ink); }
 
-/* Cards */
+/* ---------- Type & text ---------- */
+h1 { font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -0.5px; margin: 0 0 8px; }
+h2 { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+h3 { font-size: 18px; font-weight: 700; margin: 0 0 8px; }
+.kg-eyebrow {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green);
+  background: var(--green-soft);
+  border-radius: 999px;
+  padding: 6px 12px;
+  margin-bottom: 12px;
+}
+.kg-lede { color: var(--muted); font-size: 16px; margin: 0 0 16px; }
+.kg-muted { color: var(--muted); font-size: 13px; }
+.kg-note { color: var(--muted); font-size: 13px; margin: 8px 0 4px; }
+.kg-tagline { color: var(--muted); font-size: 13px; margin: 12px 0 16px; }
+.kg-accent { color: var(--green); }
+html[data-theme="dark"] .kg-accent { color: var(--lime); }
+
+/* ---------- Cards, buttons, inputs ---------- */
 .kg-card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: 16px;
   margin-bottom: 12px;
 }
 .kg-card h2 { margin: 0 0 12px; font-size: 18px; }
 .kg-card h3 { margin: 4px 0; font-size: 15px; }
-.kg-muted { color: var(--muted); font-size: 13px; }
-.kg-note { color: var(--muted); font-size: 13px; margin: 8px 0 4px; }
-
-/* Buttons: 48px+ targets, lime primary, red for danger. */
 .kg-btn {
   width: 100%;
   min-height: 52px;
@@ -125,32 +288,33 @@ input, select { font-family: inherit; }
   cursor: pointer;
   padding: 12px 16px;
 }
-.kg-btn-dark {
-  background: #262626;
+.kg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.kg-btn-dark { background: var(--text); color: var(--bg); }
+.kg-btn-outline {
+  background: var(--card);
   color: var(--text);
+  border: 1px solid var(--line);
 }
-.kg-btn-danger {
-  background: var(--red);
-  color: #fff;
-}
-.kg-btn-row { display: flex; gap: 8px; }
-.kg-btn-row .kg-btn { flex: 1; }
-
-/* Inputs */
+.kg-btn-danger { background: var(--red); color: #fff; }
+.kg-btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.kg-btn-row .kg-btn { flex: 1; min-width: 140px; }
 .kg-input {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid #404040;
+  border: 1px solid var(--line);
   background: var(--card-2);
   color: var(--text);
   margin-bottom: 8px;
   font-size: 16px;
 }
-.kg-input::placeholder { color: #737373; }
+.kg-input::placeholder { color: var(--muted); }
+.kg-input-short { width: 90px; flex-shrink: 0; margin-bottom: 0; }
+.kg-label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 4px; }
+select.kg-input { appearance: auto; }
 
-/* Pocket display */
+/* ---------- Pocket display ---------- */
 .kg-balance { font-size: 36px; font-weight: 800; margin: 4px 0; letter-spacing: -1px; }
 .kg-balance-sm { font-size: 28px; }
 .kg-view-grandma .kg-balance { font-size: 44px; }
@@ -161,18 +325,14 @@ input, select { font-family: inherit; }
 .kg-bar {
   height: 10px;
   border-radius: 999px;
-  background: #262626;
+  background: var(--line);
   overflow: hidden;
   margin: 8px 0 4px;
 }
-.kg-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--lime);
-}
+.kg-bar-fill { height: 100%; border-radius: 999px; background: var(--lime); }
+html[data-theme="light"] .kg-bar-fill { background: var(--green); }
 .kg-bar-fill-low { background: var(--amber); }
 
-/* Text badges — colour is never the only signal. */
 .kg-badge {
   display: inline-block;
   font-size: 12px;
@@ -183,9 +343,11 @@ input, select { font-family: inherit; }
   margin-left: 8px;
   vertical-align: middle;
 }
-.kg-badge-frozen { background: #450a0a; color: #fca5a5; border: 1px solid var(--red-dark); }
-.kg-badge-paused { background: #451a03; color: #fdba74; border: 1px solid #9a3412; }
-.kg-badge-ok { background: var(--lime-ink); color: var(--lime-soft); border: 1px solid #4d7c0f; }
+.kg-badge-frozen { background: var(--red-soft); color: var(--red-dark); border: 1px solid var(--red); }
+html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
+.kg-badge-paused { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber); }
+.kg-badge-ok { background: var(--success-soft); color: var(--success); border: 1px solid var(--success); }
+.kg-badge-pending { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber); }
 
 .kg-pocket { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .kg-pocket:first-child { border-top: none; padding-top: 0; margin-top: 0; }
@@ -199,19 +361,207 @@ input, select { font-family: inherit; }
   padding: 10px 12px;
   margin: 12px 0;
 }
-.kg-alert { color: #f87171; }
+.kg-alert { color: var(--red); }
 .kg-warn { color: var(--amber); }
-.kg-overview {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
+.kg-overview { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .kg-stat {
   flex: 1;
+  min-width: 140px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: 12px;
 }
 .kg-stat-num { font-size: 22px; font-weight: 800; }
 .kg-stat-label { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+/* ---------- Landing ---------- */
+.kg-hero {
+  padding: 32px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.kg-hero h1 { font-size: 40px; }
+@media (min-width: 760px) {
+  .kg-hero h1 { font-size: 48px; }
+}
+.kg-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; max-width: 480px; margin-top: 16px; }
+.kg-hero-actions .kg-btn { flex: 1; min-width: 160px; }
+.kg-section { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.kg-steps { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.kg-step {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.kg-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.kg-grid-4 { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.kg-grid-2 { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.kg-rule {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.kg-rule-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
+}
+.kg-proof-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.kg-proof {
+  flex: 1;
+  min-width: 140px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  text-align: center;
+}
+.kg-proof-num { font-size: 24px; font-weight: 800; }
+.kg-proof-label { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.kg-footer { padding: 24px 0 8px; color: var(--muted); font-size: 13px; }
+.kg-footer-cols { display: flex; gap: 32px; flex-wrap: wrap; margin-bottom: 16px; }
+.kg-footer-cols button, .kg-footer-cols a {
+  display: block;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: left;
+}
+.kg-footer-cols button:hover, .kg-footer-cols a:hover { color: var(--text); }
+
+/* ---------- Tables ---------- */
+.kg-table-wrap { overflow-x: auto; }
+.kg-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.kg-table th, .kg-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.kg-table th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.kg-table tr[data-clickable="true"] { cursor: pointer; }
+.kg-table tr[data-clickable="true"]:hover { background: var(--card-2); }
+
+/* ---------- Wallet choice ---------- */
+.kg-wallet-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.kg-wallet-opt:hover { border-color: var(--green); }
+.kg-wallet-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 18px;
+  background: var(--info-soft);
+  color: var(--info);
+  flex-shrink: 0;
+}
+.kg-wallet-mark-nami { background: #fef3c7; color: #b45309; }
+
+/* ---------- Tabs (settings) ---------- */
+.kg-settings-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.kg-settings-tab {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.kg-settings-tab[aria-current="page"] { color: var(--text); border-bottom-color: var(--lime); }
+html[data-theme="light"] .kg-settings-tab[aria-current="page"] { border-bottom-color: var(--green); }
+
+/* ---------- Misc ---------- */
+.kg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.kg-check { color: var(--success); font-weight: 700; }
+.kg-check-bad { color: var(--red); font-weight: 700; }
+.kg-copy-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kg-success-mark {
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--lime-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44px;
+  font-weight: 800;
+  margin: 16px auto;
+}
+.kg-center { text-align: center; }
+.kg-empty {
+  background: var(--card-2);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.kg-quick-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.kg-quick-row .kg-btn { min-height: 40px; font-size: 14px; padding: 8px 10px; }

@@ -25,3 +25,62 @@ export const TIERS: Record<Exclude<View, "guardian">, { label: string; tier: 0 |
   grandma: { label: "Grandma", tier: 1 },
   agent: { label: "Agent helper", tier: 2 },
 };
+
+/** App pages. "landing" is the public entry; the rest need a connected wallet. */
+export type Page =
+  | "landing"
+  | "connect"
+  | "welcome"
+  | "overview"
+  | "pockets"
+  | "security"
+  | "activity"
+  | "settings"
+  | "pocket"
+  | "send"
+  | "approve"
+  | "receipt"
+  | "create";
+
+/** Dashboard sections shown in the sidebar (desktop) / chips (mobile). */
+export type Section = "overview" | "pockets" | "security" | "activity" | "settings";
+
+export const SECTIONS: { id: Section; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "pockets", label: "Pockets" },
+  { id: "security", label: "Security" },
+  { id: "activity", label: "Activity" },
+  { id: "settings", label: "Settings" },
+];
+
+/** Light is the default theme; dark matches the Figma design. Persisted. */
+export type Theme = "light" | "dark";
+
+export function initialTheme(): Theme {
+  try {
+    return window.localStorage.getItem("kinguard-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+export function applyTheme(theme: Theme): void {
+  document.documentElement.dataset.theme = theme;
+  try {
+    window.localStorage.setItem("kinguard-theme", theme);
+  } catch {
+    // Private mode: theme just doesn't persist.
+  }
+}
+
+/** "addr_test1qpx4a4h…" + last 6 chars. Pure, so it is unit-testable. */
+export function shortenAddress(address: string): string {
+  if (address.length <= 14) return address;
+  return `${address.slice(0, 10)}…${address.slice(-6)}`;
+}
+
+/** "#7f3a9e2c…4d7e" for a 64-char tx hash. */
+export function shortenHash(hash: string): string {
+  if (hash.length <= 14) return hash;
+  return `#${hash.slice(0, 8)}…${hash.slice(-4)}`;
+}
