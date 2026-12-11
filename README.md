@@ -131,7 +131,7 @@ just clean    # Remove build artifacts
 ```
 
 Test counts (verified 2026-12-11): on-chain Aiken **111 checks**,
-off-chain Vitest **136 passed, 1 skipped** (integration, needs a live
+off-chain Vitest **191 passed, 1 skipped** (integration, needs a live
 devnet), frontend Vitest **47 passed**. Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
@@ -240,7 +240,7 @@ committed anywhere; `.env.example` holds placeholders only.
 | Claim | Proof |
 |---|---|
 | `just build` passes | On-chain Aiken build + off-chain MeshJS build + frontend Vite build, all green (see `BUILD_LOG.md`) |
-| `just test` passes | On-chain: 111 Aiken checks. Off-chain: 136 Vitest checks passed + 1 skipped. Frontend: 47 Vitest checks. Devnet integration: see below |
+| `just test` passes | On-chain: 111 Aiken checks. Off-chain: 191 Vitest checks passed + 1 skipped. Frontend: 58 Vitest checks. Devnet integration: see below |
 | Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check + preprod build rejection (`docs/runs/2026-12-10-preprod.md`) |
 | Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. Proven on preprod Day 2: a 5 ADA vault spend to a non-allowlisted address was rejected by script evaluation, no tx landed. The pocket validator (v3) also checks the payout address now — see the scam-shield row below. |
 | Agent tries a 100 ADA fee (over 5 ADA fee cap) | Reverts — Aiken fail test (2 ADA parameter). The deployed pocket cap is 5 ADA; preprod spends paid ~0.30 ADA. |
