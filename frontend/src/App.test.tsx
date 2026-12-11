@@ -645,3 +645,22 @@ describe("receipt copy button", () => {
     expect(await screen.findByText("Transaction hash copied.")).toBeTruthy();
   });
 });
+
+describe("create pocket tier picker", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("selects Grandma and then Agent, one at a time", async () => {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: /Create a pocket/ }));
+    await screen.findByText("Create a Pocket");
+    const grandma = screen.getByRole("button", { name: /Grandma/ });
+    fireEvent.click(grandma);
+    expect(grandma.getAttribute("aria-pressed")).toBe("true");
+    const agent = screen.getByRole("button", { name: /Agent/ });
+    fireEvent.click(agent);
+    expect(agent.getAttribute("aria-pressed")).toBe("true");
+    expect(grandma.getAttribute("aria-pressed")).toBe("false");
+  });
+});
