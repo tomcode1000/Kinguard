@@ -371,6 +371,11 @@ export default function App() {
 
       {page === "welcome" && (
         <div className="kg-center">
+          <img
+            className="kg-photo kg-shield-photo"
+            src="/assets/shield-3d.jpg"
+            alt="KinGuard shield"
+          />
           <span className="kg-eyebrow">✓ Wallet Connected</span>
           <h1>
             Welcome <span className="kg-accent">Back!</span>
