@@ -512,3 +512,22 @@ describe("redesigned layout (light default, bottom tabs)", () => {
     expect(badge.className).toContain("kg-badge-frozen");
   });
 });
+
+describe("theme toggle persists across remounts", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    window.localStorage.clear();
+  });
+
+  it("remembers dark after the app is remounted", () => {
+    window.localStorage.clear();
+    stubEnv();
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
+    expect(window.localStorage.getItem("kinguard-theme")).toBe("dark");
+    unmount();
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeTruthy();
+  });
+});
