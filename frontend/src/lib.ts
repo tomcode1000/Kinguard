@@ -29,6 +29,11 @@ export const TIERS: Record<Exclude<View, "guardian">, { label: string; tier: 0 |
 /** Pocket display names, indexed by datum tier (0 = child, 1 = grandma, 2 = agent). */
 export const TIER_NAMES = ["Child", "Elderly parent", "Agent helper"];
 
+/** Named inheritance heir (key hash, shortened) and the on-chain register address. */
+export const HEIR_HASH = "64448317…";
+export const INHERITANCE_REGISTER =
+  "addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2";
+
 /** Lovelace balance of a pocket UTxO. */
 export function pocketBalance(utxo: {
   output: { amount: { unit: string; quantity: string }[] };

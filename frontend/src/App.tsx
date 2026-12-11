@@ -26,6 +26,8 @@ import {
   initialTheme,
   pocketBalance,
   TIER_NAMES,
+  HEIR_HASH,
+  INHERITANCE_REGISTER,
   shortenAddress,
   shortenHash,
   type Page,
@@ -48,6 +50,7 @@ import SendForm from "./components/SendForm";
 import ApproveCard from "./components/ApproveCard";
 import ReceiptCard from "./components/ReceiptCard";
 import CreatePocketForm from "./components/CreatePocketForm";
+import SettingsPanel from "./components/SettingsPanel";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -94,9 +97,6 @@ export type ActivityEntry = {
 export type PendingSpend = { row: PocketRow; recipient: string; amountAda: number };
 export type Receipt = { txHash: string; amountAda: number; pocket: string; recipient: string };
 
-const HEIR_HASH = "64448317…";
-const INHERITANCE_REGISTER =
-  "addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2";
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -673,153 +673,17 @@ export default function App() {
             )}
 
             {page === "settings" && (
-              <div>
-                <h1>Spending Rules</h1>
-                <p className="kg-lede">Set limits and controls for your family.</p>
-                <div className="kg-settings-tabs" role="tablist" aria-label="Spending rules">
-                  {[
-                    { id: "caps", label: "Spending Caps" },
-                    { id: "allowlist", label: "Allowlist" },
-                    { id: "curfew", label: "Curfew" },
-                    { id: "inheritance", label: "Inheritance" },
-                    { id: "vote", label: "Family Voting" },
-                  ].map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className="kg-settings-tab"
-                      role="tab"
-                      aria-current={settingsTab === t.id ? "page" : undefined}
-                      onClick={() => setSettingsTab(t.id)}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-
-                {settingsTab === "caps" && (
-                  <section className="kg-card">
-                    <h2>Per-transaction cap: {ADA(PER_TX_CAP)} ADA</h2>
-                    <p className="kg-muted">Per-day cap: {ADA(DAILY_CAP)} ADA. Caps are set in the validator.</p>
-                    <p className="kg-muted">
-                      After {CLEAN_SPENDS_FOR_RAISE} clean small spends, the guardian can raise a
-                      pocket&apos;s per-transaction cap. Hard max: {ADA(MAX_PER_TX_CAP)} ADA.
-                    </p>
-                    {pockets.length === 0 && <p>No pockets yet.</p>}
-                    {pockets.map((row) => (
-                      <div key={row.utxo.input.txHash} className="kg-pocket">
-                        <p>
-                          <strong>{TIER_NAMES[row.datum.tier]}</strong> — per tx {ADA(row.datum.perTxCap)} ADA ·
-                          clean spends {row.datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE} ·{" "}
-                          {row.datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
-                        </p>
-                        {contract && (
-                          <div className="kg-btn-row">
-                            <button
-                              className="kg-btn kg-btn-dark"
-                              onClick={() => run("Request cap raise", TIER_NAMES[row.datum.tier], undefined, () => contract.guardian.requestCapRaisePocket(row.utxo))}
-                            >
-                              Request cap raise
-                            </button>
-                            <button
-                              className="kg-btn kg-btn-dark"
-                              onClick={() =>
-                                run("Apply cap raise", TIER_NAMES[row.datum.tier], undefined, () =>
-                                  contract.guardian.applyCapRaisePocket(row.utxo, Math.round(Number(newCap) * 1_000_000)),
-                                )
-                              }
-                            >
-                              Apply {newCap} ADA cap
-                            </button>
-                            <input
-                              className="kg-input kg-input-short"
-                              placeholder="60"
-                              value={newCap}
-                              onChange={(e) => setNewCap(e.target.value)}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </section>
-                )}
-
-                {settingsTab === "allowlist" && (
-                  <section className="kg-card">
-                    <h2>Allowlist</h2>
-                    <p className="kg-muted">Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24h.</p>
-                    {pockets.length === 0 && <p>No pockets yet.</p>}
-                    {pockets.map((row) => (
-                      <div key={row.utxo.input.txHash} className="kg-pocket">
-                        <p><strong>{TIER_NAMES[row.datum.tier]}</strong> — {row.datum.allowlist.length} addresses</p>
-                        {row.datum.allowlist.map((h) => (
-                          <p key={h} className="kg-muted"><code>{shortenHash(h)}</code></p>
-                        ))}
-                        {row.datum.pending && (
-                          <p className="kg-muted">
-                            Recipient pending 24h unlock:{" "}
-                            {new Date(row.datum.pending.addedAt + SHIELD_DELAY_MS).toLocaleString()}
-                          </p>
-                        )}
-                        {contract && (
-                          <div>
-                            <input
-                              className="kg-input"
-                              placeholder="New recipient key hash (unlocks in 24h)"
-                              value={newRecipient}
-                              onChange={(e) => setNewRecipient(e.target.value)}
-                            />
-                            <button
-                              className="kg-btn kg-btn-dark"
-                              onClick={() =>
-                                run("Add recipient", TIER_NAMES[row.datum.tier], undefined, () =>
-                                  contract.guardian.allowRecipientPocket(row.utxo, newRecipient.trim()),
-                                )
-                              }
-                            >
-                              Add recipient
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </section>
-                )}
-
-                {settingsTab === "curfew" && (
-                  <section className="kg-card">
-                    <h2>Curfew</h2>
-                    <p className="kg-muted">Enforced on chain. These rules cannot be switched off in the UI.</p>
-                    <p>Child: 07:00–21:00 UTC</p>
-                    <p>Agent: Monday–Friday</p>
-                    <p>Grandma: no curfew</p>
-                  </section>
-                )}
-
-                {settingsTab === "inheritance" && (
-                  <section className="kg-card">
-                    <h2>Inheritance</h2>
-                    <p className="kg-muted">Named heir: <code>{HEIR_HASH}</code></p>
-                    <p>Guardian inactive for 90 days, then a 30-day wait before the heir can claim.</p>
-                    <p>Any family member can veto during the wait.</p>
-                  </section>
-                )}
-
-                {settingsTab === "vote" && (
-                  <section className="kg-card">
-                    <h2>Family Voting</h2>
-                    <p className="kg-muted">Large spends over 20 ADA can be approved by 2-of-3 family members instead of the guardian alone. Each member counts once.</p>
-                    {pockets.length === 0 && <p>No pockets yet — family members come from a pocket&apos;s datum.</p>}
-                    {pockets.slice(0, 1).map((row) => (
-                      <div key={row.utxo.input.txHash}>
-                        {row.datum.family.map((h) => (
-                          <p key={h} className="kg-muted"><code>{shortenHash(h)}</code></p>
-                        ))}
-                      </div>
-                    ))}
-                  </section>
-                )}
-              </div>
+              <SettingsPanel
+                settingsTab={settingsTab}
+                onTab={setSettingsTab}
+                pockets={pockets}
+                guardian={contract?.guardian ?? null}
+                run={run}
+                newRecipient={newRecipient}
+                onNewRecipient={setNewRecipient}
+                newCap={newCap}
+                onNewCap={setNewCap}
+              />
             )}
 
             {(view === "child" || view === "grandma" || view === "agent") && page === "pocket" && (
