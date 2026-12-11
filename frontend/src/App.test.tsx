@@ -679,3 +679,18 @@ describe("settings allowlist tab", () => {
     expect(screen.getByText("Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24h.")).toBeTruthy();
   });
 });
+
+describe("security inheritance card", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shows the heir, 90-day inactivity, and 30-day wait", async () => {
+    await enterApp();
+    clickSection("Security");
+    expect(await screen.findByText("Inheritance")).toBeTruthy();
+    expect(screen.getByText(/Guardian inactive for 90 days/)).toBeTruthy();
+    expect(screen.getByText(/30-day wait before claim/)).toBeTruthy();
+    expect(screen.getByText(/Any family member can veto/)).toBeTruthy();
+  });
+});
