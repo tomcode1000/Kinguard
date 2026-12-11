@@ -15,6 +15,11 @@ export default function ReceiptCard({
 }) {
   return (
     <section className="kg-card kg-center">
+      <img
+        className="kg-photo kg-shield-photo"
+        src="/assets/shield-3d.jpg"
+        alt="KinGuard shield"
+      />
       <div className="kg-success-mark">✓</div>
       <h1>Transaction Successful!</h1>
       <p className="kg-lede">Your transaction has been processed.</p>

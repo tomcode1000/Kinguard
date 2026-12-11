@@ -18,8 +18,15 @@ export default function PocketPage({
   onSpend: (row: PocketRow) => void;
   onRefill: (row: PocketRow) => void;
 }) {
+  const photo =
+    view === "child"
+      ? { src: "/assets/child.jpg", alt: "A boy with a laptop" }
+      : view === "grandma"
+        ? { src: "/assets/grandma.jpg", alt: "An older woman with a phone" }
+        : { src: "/assets/agent.jpg", alt: "A man with a phone" };
   return (
     <section className={`kg-card${view === "grandma" ? " kg-view-grandma" : ""}`}>
+      <img className="kg-photo kg-pocket-photo" src={photo.src} alt={photo.alt} />
       <h2>
         {view === "child" ? "My pocket money" : view === "grandma" ? "My pocket" : "Agent pocket"}
       </h2>
