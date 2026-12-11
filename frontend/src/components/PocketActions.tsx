@@ -46,13 +46,13 @@ export default function PocketActions({
         </button>
       </div>
       <p className="kg-note">
-        Clean spends: {datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE} ·{" "}
-        {datum.pending ? "Recipient pending 24h unlock" : "No pending recipient"} ·{" "}
+        Clean spends: {datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE},{" "}
+        {datum.pending ? "Recipient pending. Unlocks in 24 hours." : "No pending recipient"},{" "}
         {datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
       </p>
       <input
         className="kg-input"
-        placeholder="New recipient key hash (unlocks in 24h)"
+        placeholder="New recipient key hash (unlocks in 24 hours)"
         value={newRecipient}
         onChange={(e) => onNewRecipient(e.target.value)}
       />
@@ -91,7 +91,7 @@ export default function PocketActions({
           onChange={(e) => onNewCap(e.target.value)}
         />
       </div>
-      <p className="kg-note">Large spends (&gt;20 ADA): guardian co-sign, or a 2-of-3 family vote.</p>
+      <p className="kg-note">Large spends over 20 ADA need guardian co-sign, or a 2 of 3 family vote.</p>
     </div>
   );
 }

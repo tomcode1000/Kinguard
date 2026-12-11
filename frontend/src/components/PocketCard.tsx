@@ -48,11 +48,11 @@ export default function PocketCard({
       <p className="kg-balance kg-balance-sm">{ADA(balance)} ADA</p>
       <BalanceBar leftToday={leftToday} dailyCap={dailyCap} />
       <p className="kg-muted">
-        Left today: {ADA(leftToday)} ADA · per tx max: {ADA(perTxCap)} ADA · daily cap:{" "}
+        Left today: {ADA(leftToday)} ADA, per tx max: {ADA(perTxCap)} ADA, daily cap:{" "}
         {ADA(dailyCap)} ADA
       </p>
       <p className="kg-muted">
-        Clean spends: {cleanSpends === null ? "—" : `${cleanSpends}/10`} · Allowlist: {allowlistCount}
+        Clean spends: {cleanSpends === null ? "n/a" : `${cleanSpends}/10`}, Allowlist: {allowlistCount}
       </p>
       {actions}
     </div>
