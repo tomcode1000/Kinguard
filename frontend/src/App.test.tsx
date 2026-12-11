@@ -178,7 +178,12 @@ describe("shorten helpers (pure)", () => {
 describe("landing page (default, no wallet)", () => {
   it("renders the hero and the real proof numbers, no AI slop", () => {
     const { container } = render(<App />);
-    expect(screen.getByText(/Kids will use crypto behind your back/)).toBeTruthy();
+    expect(screen.getByText(/One wallet\. Four pockets\./)).toBeTruthy();
+    expect(screen.getByText(/Everyone protected\./)).toBeTruthy();
+    expect(screen.getByText(/Child, grandma, guardian, and agent/)).toBeTruthy();
+    expect(screen.getByText(/Parents ban crypto\. Kids use it anyway\./)).toBeTruthy();
+    expect(screen.getByAltText("A family looking at a laptop together")).toBeTruthy();
+    expect(screen.getByAltText("Cardano coin")).toBeTruthy();
     expect(screen.getByText("294")).toBeTruthy();
     expect(screen.getByText(/Tests \(Aiken 111, off-chain 136, frontend 47\)/)).toBeTruthy();
     expect(screen.getByText("Pockets in one wallet")).toBeTruthy();
@@ -235,7 +240,8 @@ describe("connect flow", () => {
     await enterApp();
     fireEvent.click(screen.getByRole("button", { name: /addr_test1/ }));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-    expect(screen.getByText(/Kids will use crypto behind your back/)).toBeTruthy();
+    expect(screen.getByText(/One wallet\. Four pockets\./)).toBeTruthy();
+    expect(screen.getByText(/Everyone protected\./)).toBeTruthy();
   });
 });
 
