@@ -8,6 +8,8 @@ import {
   type SettingsDeployment,
 } from "kinguard-off-chain";
 import { ADA, demeterProvider, TIERS, type View } from "./lib";
+import ViewTabs from "./components/ViewTabs";
+import BalanceBar from "./components/BalanceBar";
 
 const PER_TX_CAP = 50_000_000;
 const DAILY_CAP = 200_000_000;
@@ -34,33 +36,9 @@ function settingsDeployment(): SettingsDeployment | null {
   return { seedUtxo: { txHash: seedTxHash, outputIndex: seedIndex }, authKeyHash, applyDelay };
 }
 
-const card: React.CSSProperties = {
-  background: "#1e293b",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 12,
-};
-const bigBtn: React.CSSProperties = {
-  fontSize: 18,
-  padding: "14px 20px",
-  borderRadius: 12,
-  border: "none",
-  background: "#22c55e",
-  color: "#052e16",
-  fontWeight: 700,
-  cursor: "pointer",
-  width: "100%",
-};
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #475569",
-  background: "#0f172a",
-  color: "#f1f5f9",
-  marginBottom: 8,
-  boxSizing: "border-box",
-};
+function pocketBalance(utxo: { output: { amount: { unit: string; quantity: string }[] } }): number {
+  return Number(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+}
 
 export default function App() {
   const [wallet, setWallet] = useState<BrowserWallet | null>(null);
@@ -144,85 +122,83 @@ export default function App() {
       ? pockets
       : pockets.filter((p) => p.datum.tier === TIERS[view as keyof typeof TIERS].tier);
 
+  const totalInPockets = pockets.reduce((sum, p) => sum + pocketBalance(p.utxo), 0);
+
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto", padding: 16 }}>
-      <h1 style={{ fontSize: 26, marginBottom: 4 }}>KinGuard</h1>
-      <p style={{ color: "#94a3b8", marginTop: 0 }}>
-        One wallet, four pockets. Kids use crypto safely, grandma is protected from scams, the
-        guardian approves the big stuff, and the family agent pays the bills — all within caps.
+    <div className="kg-shell">
+      <header className="kg-topbar">
+        <h1 className="kg-wordmark">KinGuard</h1>
+        {!connected ? (
+          <button className="kg-btn kg-btn-dark kg-connect" onClick={connectWallet}>
+            Connect wallet (Eternl)
+          </button>
+        ) : (
+          <button className="kg-btn kg-btn-dark kg-connect" onClick={() => setWallet(null)}>
+            Disconnect
+          </button>
+        )}
+      </header>
+
+      <p className="kg-tagline">
+        One wallet, four pockets. Caps on chain, not on trust.
       </p>
 
-      {!connected ? (
-        <button style={bigBtn} onClick={connectWallet}>
-          Connect wallet (Eternl)
-        </button>
-      ) : (
-        <button
-          style={{ ...bigBtn, background: "#334155", color: "#f1f5f9" }}
-          onClick={() => setWallet(null)}
-        >
-          Disconnect
-        </button>
-      )}
-
-      <div style={{ display: "flex", gap: 8, margin: "16px 0", flexWrap: "wrap" }}>
-        {(["guardian", "child", "grandma", "agent"] as View[]).map((v) => (
-          <button
-            key={v}
-            onClick={() => setView(v)}
-            style={{
-              padding: "10px 14px",
-              borderRadius: 999,
-              border: "none",
-              cursor: "pointer",
-              background: view === v ? "#22c55e" : "#334155",
-              color: view === v ? "#052e16" : "#f1f5f9",
-              fontWeight: 700,
-              textTransform: "capitalize",
-            }}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
-
-      {!provider && <p style={{ color: "#f87171" }}>Set VITE_DEMETER_API_KEY in .env.local first.</p>}
+      {!provider && <p className="kg-alert">Set VITE_DEMETER_API_KEY in .env.local first.</p>}
       {provider && !deployment && (
-        <p style={{ color: "#fbbf24" }}>
+        <p className="kg-warn">
           No Settings deployment in .env.local — run `just settings-init` in off-chain, then copy
           the seed tx hash and auth key hash into .env.local.
         </p>
       )}
-      {paused !== null && <p>Protocol {paused ? "PAUSED — all pocket spends blocked" : "not paused"}</p>}
-      {status && <p style={{ wordBreak: "break-all" }}>{status}</p>}
+      {paused !== null && (
+        <p>
+          Protocol {paused ? "PAUSED — all pocket spends blocked" : "not paused"}
+          {paused && <span className="kg-badge kg-badge-paused">PAUSED</span>}
+        </p>
+      )}
+      {status && <p className="kg-status">{status}</p>}
+
+      {view === "guardian" && (
+        <div className="kg-overview" aria-label="Family overview">
+          <div className="kg-stat">
+            <div className="kg-stat-num">{ADA(totalInPockets)} ADA</div>
+            <div className="kg-stat-label">Total in pockets</div>
+          </div>
+          <div className="kg-stat">
+            <div className="kg-stat-num">{pockets.length}</div>
+            <div className="kg-stat-label">Pockets</div>
+          </div>
+        </div>
+      )}
 
       {view === "guardian" && contract && (
         <>
-          <div style={card}>
-            <h2 style={{ marginTop: 0 }}>Create a pocket</h2>
+          <section className="kg-card">
+            <h2>Create a pocket</h2>
             <select
               value={newTier}
               onChange={(e) => setNewTier(e.target.value as "0" | "1" | "2")}
-              style={inputStyle}
+              className="kg-input"
+              aria-label="Pocket tier"
             >
               <option value="0">Child</option>
               <option value="1">Elderly parent</option>
               <option value="2">Agent helper</option>
             </select>
             <input
-              style={inputStyle}
+              className="kg-input"
               placeholder="Owner payment key hash (hex)"
               value={newOwner}
               onChange={(e) => setNewOwner(e.target.value)}
             />
             <input
-              style={inputStyle}
+              className="kg-input"
               placeholder="Amount in ADA"
               value={newAmount}
               onChange={(e) => setNewAmount(e.target.value)}
             />
             <button
-              style={bigBtn}
+              className="kg-btn"
               onClick={() =>
                 run("Create pocket", async () => {
                   const changeAddress = await wallet!.getChangeAddress();
@@ -244,15 +220,15 @@ export default function App() {
             >
               Create pocket
             </button>
-            <p style={{ color: "#94a3b8", fontSize: 13 }}>
+            <p className="kg-note">
               Caps: 50 ADA per tx, 200 ADA per day. Spends over 20 ADA need the guardian to co-sign.
             </p>
-          </div>
+          </section>
 
-          <div style={card}>
-            <h2 style={{ marginTop: 0 }}>Global freeze</h2>
+          <section className="kg-card">
+            <h2>Global freeze</h2>
             <button
-              style={{ ...bigBtn, background: "#ef4444", color: "#fff" }}
+              className="kg-btn kg-btn-danger"
               onClick={() =>
                 run("Pause", async () => {
                   const p = await contract.settings.proposePaused(true);
@@ -264,29 +240,28 @@ export default function App() {
             >
               Pause all pockets
             </button>
-          </div>
+          </section>
         </>
       )}
 
       {(view === "child" || view === "grandma" || view === "agent") && (
-        <div style={card}>
-          <h2 style={{ marginTop: 0 }}>
+        <section className={`kg-card${view === "grandma" ? " kg-view-grandma" : ""}`}>
+          <h2>
             {view === "child" ? "My pocket money" : view === "grandma" ? "My pocket" : "Agent pocket"}
           </h2>
           {visiblePockets.length === 0 && <p>No pocket yet. Ask the guardian to create one.</p>}
           {visiblePockets.map(({ utxo, datum }) => {
-            const balance = Number(
-              utxo.output.amount.find((a: any) => a.unit === "lovelace")?.quantity ?? "0",
-            );
+            const balance = pocketBalance(utxo);
             const leftToday = datum.dailyCap - datum.spentToday;
             return (
-              <div key={utxo.input.txHash} style={{ marginBottom: 16 }}>
-                <p style={{ fontSize: 28, margin: "4px 0" }}>{ADA(balance)} ADA</p>
-                <p style={{ color: "#94a3b8", margin: "4px 0" }}>
+              <div key={utxo.input.txHash} className="kg-pocket">
+                <p className="kg-balance">{ADA(balance)} ADA</p>
+                <BalanceBar leftToday={leftToday} dailyCap={datum.dailyCap} />
+                <p className="kg-muted">
                   Left today: {ADA(leftToday)} ADA · per tx max: {ADA(datum.perTxCap)} ADA
-                  {datum.frozen ? " · FROZEN" : ""}
+                  {datum.frozen && <span className="kg-badge kg-badge-frozen">FROZEN</span>}
                 </p>
-                <p style={{ color: "#94a3b8", margin: "4px 0", fontSize: 13 }}>
+                <p className="kg-muted">
                   Clean spends: {datum.cleanSpends}/10 · Curfew:{" "}
                   {datum.tier === 0 ? "07:00–21:00 UTC" : datum.tier === 2 ? "Mon–Fri" : "none"}
                   {datum.pending
@@ -294,7 +269,8 @@ export default function App() {
                     : ""}
                 </p>
                 <button
-                  style={{ ...bigBtn, background: "#ef4444", color: "#fff", marginBottom: 8 }}
+                  className="kg-btn kg-btn-danger"
+                  style={{ marginBottom: 8 }}
                   onClick={() =>
                     run("Panic freeze", () => contract!.guardian.panicFreezePocket(utxo))
                   }
@@ -302,19 +278,19 @@ export default function App() {
                   Panic freeze — stop my pocket now
                 </button>
                 <input
-                  style={inputStyle}
+                  className="kg-input"
                   placeholder="Pay to address (allowlisted shop/seller)"
                   value={payout}
                   onChange={(e) => setPayout(e.target.value)}
                 />
                 <input
-                  style={inputStyle}
+                  className="kg-input"
                   placeholder="Amount in ADA"
                   value={amountAda}
                   onChange={(e) => setAmountAda(e.target.value)}
                 />
                 <button
-                  style={bigBtn}
+                  className="kg-btn"
                   onClick={() => {
                     const ada = Number(amountAda);
                     const message = largeSpendMessage(view, ada);
@@ -336,27 +312,28 @@ export default function App() {
               </div>
             );
           })}
-        </div>
+        </section>
       )}
 
       {view === "guardian" && (
-        <div style={card}>
-          <h2 style={{ marginTop: 0 }}>All pockets</h2>
+        <section className="kg-card">
+          <h2>All pockets</h2>
           {pockets.length === 0 && <p>No pockets yet.</p>}
           {pockets.map(({ utxo, datum }) => {
-            const balance = Number(
-              utxo.output.amount.find((a: any) => a.unit === "lovelace")?.quantity ?? "0",
-            );
+            const balance = pocketBalance(utxo);
             const tierName = ["Child", "Elderly parent", "Agent helper"][datum.tier];
+            const leftToday = datum.dailyCap - datum.spentToday;
             return (
-              <div key={utxo.input.txHash} style={{ borderTop: "1px solid #334155", paddingTop: 8 }}>
+              <div key={utxo.input.txHash} className="kg-pocket">
                 <p>
                   <strong>{tierName}</strong> — {ADA(balance)} ADA · left today{" "}
-                  {ADA(datum.dailyCap - datum.spentToday)} ADA {datum.frozen ? "· FROZEN" : ""}
+                  {ADA(leftToday)} ADA{" "}
+                  {datum.frozen && <span className="kg-badge kg-badge-frozen">FROZEN</span>}
                 </p>
-                <div style={{ display: "flex", gap: 8 }}>
+                <BalanceBar leftToday={leftToday} dailyCap={datum.dailyCap} />
+                <div className="kg-btn-row">
                   <button
-                    style={{ ...bigBtn, background: "#ef4444", color: "#fff" }}
+                    className="kg-btn kg-btn-danger"
                     onClick={() =>
                       run(datum.frozen ? "Unfreeze" : "Freeze", () =>
                         datum.frozen
@@ -368,7 +345,7 @@ export default function App() {
                     {datum.frozen ? "Unfreeze" : "Freeze"}
                   </button>
                   <button
-                    style={bigBtn}
+                    className="kg-btn"
                     onClick={() =>
                       run("Refill +50 ADA", () => contract!.guardian.refillPocket(utxo, 50_000_000n))
                     }
@@ -376,19 +353,20 @@ export default function App() {
                     Refill +50
                   </button>
                 </div>
-                <p style={{ color: "#94a3b8", fontSize: 13, margin: "8px 0 4px" }}>
+                <p className="kg-note">
                   Clean spends: {datum.cleanSpends}/10 · Allowlist: {datum.allowlist.length} ·{" "}
                   {datum.pending ? "Recipient pending 24h unlock" : "No pending recipient"} ·{" "}
                   {datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
                 </p>
                 <input
-                  style={inputStyle}
+                  className="kg-input"
                   placeholder="New recipient key hash (unlocks in 24h)"
                   value={newRecipient}
                   onChange={(e) => setNewRecipient(e.target.value)}
                 />
                 <button
-                  style={{ ...bigBtn, background: "#334155", color: "#f1f5f9", marginBottom: 8 }}
+                  className="kg-btn kg-btn-dark"
+                  style={{ marginBottom: 8 }}
                   onClick={() =>
                     run("Add recipient", () =>
                       contract!.guardian.allowRecipientPocket(utxo, newRecipient.trim()),
@@ -397,9 +375,9 @@ export default function App() {
                 >
                   Add recipient
                 </button>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div className="kg-btn-row">
                   <button
-                    style={{ ...bigBtn, background: "#334155", color: "#f1f5f9" }}
+                    className="kg-btn kg-btn-dark"
                     onClick={() =>
                       run("Request cap raise", () =>
                         contract!.guardian.requestCapRaisePocket(utxo),
@@ -409,7 +387,7 @@ export default function App() {
                     Request cap raise
                   </button>
                   <button
-                    style={{ ...bigBtn, background: "#334155", color: "#f1f5f9" }}
+                    className="kg-btn kg-btn-dark"
                     onClick={() =>
                       run("Apply cap raise", () =>
                         contract!.guardian.applyCapRaisePocket(
@@ -422,35 +400,38 @@ export default function App() {
                     Apply {newCap} ADA cap
                   </button>
                   <input
-                    style={{ ...inputStyle, width: 90, marginBottom: 0 }}
+                    className="kg-input"
+                    style={{ width: 90, marginBottom: 0 }}
                     placeholder="60"
                     value={newCap}
                     onChange={(e) => setNewCap(e.target.value)}
                   />
                 </div>
-                <p style={{ color: "#94a3b8", fontSize: 13 }}>
+                <p className="kg-note">
                   Large spends (&gt;20 ADA): guardian co-sign, or a 2-of-3 family vote.
                 </p>
               </div>
             );
           })}
-          <div style={{ borderTop: "1px solid #334155", paddingTop: 8, marginTop: 12 }}>
-            <h3 style={{ margin: "4px 0" }}>Inheritance</h3>
-            <p style={{ color: "#94a3b8", fontSize: 13, margin: "4px 0" }}>
+          <div className="kg-pocket">
+            <h3>Inheritance</h3>
+            <p className="kg-note">
               Heir: <code>64448317…</code> · Register:{" "}
               <code>addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2</code>
             </p>
-            <p style={{ color: "#94a3b8", fontSize: 13, margin: "4px 0" }}>
+            <p className="kg-note">
               If the guardian is quiet for 90 days, the heir can claim the vault after a
               30-day wait (10-minute demo wait on the demo vault). Any family member can
               veto during the wait. Proven on Preprod — see the run file.
             </p>
           </div>
-          <button style={{ ...bigBtn, background: "#334155", color: "#f1f5f9", marginTop: 12 }} onClick={refresh}>
+          <button className="kg-btn kg-btn-dark" style={{ marginTop: 12 }} onClick={refresh}>
             Refresh
           </button>
-        </div>
+        </section>
       )}
+
+      <ViewTabs view={view} onView={setView} />
     </div>
   );
 }

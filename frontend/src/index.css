@@ -1,0 +1,217 @@
+/* KinGuard theme — black card, lime accent. Short words, big touch targets. */
+:root {
+  --bg: #0a0a0a;
+  --card: #111111;
+  --card-2: #171717;
+  --line: #262626;
+  --text: #ffffff;
+  --muted: #a3a3a3;
+  --lime: #a3e635;
+  --lime-soft: #bef264;
+  --lime-ink: #1a2e05;
+  --red: #ef4444;
+  --red-dark: #b91c1c;
+  --amber: #fbbf24;
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button { font-family: inherit; }
+input, select { font-family: inherit; }
+
+/* App shell: phone-first, centred on desktop. Room at the bottom for the tab bar. */
+.kg-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px 96px;
+  min-height: 100vh;
+}
+
+/* Sticky top bar: wordmark left, wallet button right. */
+.kg-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.kg-wordmark {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+.kg-wordmark span { color: var(--lime); }
+.kg-wordmark::after { content: "."; color: var(--lime); }
+
+/* Compact wallet button in the top bar (not a full-width action). */
+.kg-connect { width: auto; min-height: 40px; font-size: 14px; padding: 8px 14px; }
+
+.kg-tagline {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 12px 0 16px;
+}
+
+/* Bottom tab bar: the only view switcher (one set of buttons, by design). */
+.kg-tabs {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(10, 10, 10, 0.96);
+  border-top: 1px solid var(--line);
+  z-index: 10;
+}
+.kg-tab {
+  flex: 1;
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.kg-tab[aria-current="page"] {
+  background: var(--lime);
+  color: var(--lime-ink);
+}
+
+/* Cards */
+.kg-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.kg-card h2 { margin: 0 0 12px; font-size: 18px; }
+.kg-card h3 { margin: 4px 0; font-size: 15px; }
+.kg-muted { color: var(--muted); font-size: 13px; }
+.kg-note { color: var(--muted); font-size: 13px; margin: 8px 0 4px; }
+
+/* Buttons: 48px+ targets, lime primary, red for danger. */
+.kg-btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+  font-weight: 700;
+  border: none;
+  border-radius: 12px;
+  background: var(--lime);
+  color: var(--lime-ink);
+  cursor: pointer;
+  padding: 12px 16px;
+}
+.kg-btn-dark {
+  background: #262626;
+  color: var(--text);
+}
+.kg-btn-danger {
+  background: var(--red);
+  color: #fff;
+}
+.kg-btn-row { display: flex; gap: 8px; }
+.kg-btn-row .kg-btn { flex: 1; }
+
+/* Inputs */
+.kg-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #404040;
+  background: var(--card-2);
+  color: var(--text);
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+.kg-input::placeholder { color: #737373; }
+
+/* Pocket display */
+.kg-balance { font-size: 36px; font-weight: 800; margin: 4px 0; letter-spacing: -1px; }
+.kg-balance-sm { font-size: 28px; }
+.kg-view-grandma .kg-balance { font-size: 44px; }
+.kg-view-grandma { font-size: 18px; }
+.kg-view-grandma .kg-btn { min-height: 60px; font-size: 19px; }
+.kg-view-grandma .kg-muted { font-size: 16px; }
+
+.kg-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #262626;
+  overflow: hidden;
+  margin: 8px 0 4px;
+}
+.kg-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lime);
+}
+.kg-bar-fill-low { background: var(--amber); }
+
+/* Text badges — colour is never the only signal. */
+.kg-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.kg-badge-frozen { background: #450a0a; color: #fca5a5; border: 1px solid var(--red-dark); }
+.kg-badge-paused { background: #451a03; color: #fdba74; border: 1px solid #9a3412; }
+.kg-badge-ok { background: var(--lime-ink); color: var(--lime-soft); border: 1px solid #4d7c0f; }
+
+.kg-pocket { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.kg-pocket:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+
+.kg-status {
+  word-break: break-all;
+  font-size: 13px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.kg-alert { color: #f87171; }
+.kg-warn { color: var(--amber); }
+.kg-overview {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.kg-stat {
+  flex: 1;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.kg-stat-num { font-size: 22px; font-weight: 800; }
+.kg-stat-label { color: var(--muted); font-size: 12px; margin-top: 2px; }
