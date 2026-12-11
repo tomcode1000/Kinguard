@@ -511,3 +511,30 @@ frontend `npm run build` PASS. Still open: demo video, hosted frontend
 URL (optional), final commit SHA on 13 Dec, team name/email from the
 kickoff form, Preprod redeploy of the fixed validator (needs a deploy
 wallet top-up from James).
+
+## 11 Dec 2026 — the push to 100 commits
+
+- Docs: 8 feature pages (`docs/features/`), architecture, threat model,
+  changelog, contributing, security policy.
+- Frontend: App.tsx split 1236 -> 755 lines into 12 components
+  (ThemeToggle, TopBar, StatusLine, PocketActions, OverviewStats, PocketPage,
+  SendForm, ApproveCard, ReceiptCard, CreatePocketForm, SettingsPanel,
+  SecurityPanel) plus an import cleanup. All 47 frontend tests passed after
+  every step.
+- Tests: 55 new checks in the push — off-chain constants, datum v3,
+  redeemers, payout, vault period, chain time, token names, guardian
+  address, inheritance record, vault config, spend limits; frontend theme
+  persistence, curfew lines, send quick amounts, rule checks, activity
+  search, receipt copy, tier picker, allowlist tab, inheritance card.
+  One test bug fixed on the way (ambiguous queries in the allowlist and
+  inheritance tests); no app code was wrong.
+- Extension: README popup notes, pretty-printed manifest with homepage URL,
+  build script now checks relative asset paths and reports size.
+- Hygiene: .gitignore coverage output, README table of contents, verified
+  the one-command frontend run (HTTP 200), .env.example key source + stale
+  v3 note, submission status, test counts.
+- Final counts at 100 commits: Aiken 111, off-chain 191 passed + 1 skipped,
+  frontend 58 (360 checks total). `just build` PASS, `just test` PASS.
+- Still open: demo video, hosted frontend URL (optional), final commit SHA
+  on 13 Dec, team name/email from the kickoff form, Preprod redeploy of the
+  fixed validator (needs a deploy wallet top-up from James).
