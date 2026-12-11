@@ -38,6 +38,7 @@ import Sidebar from "./components/Sidebar";
 import Landing from "./components/Landing";
 import Connect from "./components/Connect";
 import PocketCard from "./components/PocketCard";
+import ThemeToggle from "./components/ThemeToggle";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -428,14 +429,7 @@ export default function App() {
             <button type="button" onClick={() => goLanding("proof")}>About</button>
           </nav>
         )}
-        <button
-          type="button"
-          className="kg-theme-toggle"
-          aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
-          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-        >
-          {theme === "light" ? "☾ Dark" : "☀ Light"}
-        </button>
+        <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "light" ? "dark" : "light")} />
         {!connected ? (
           <button className="kg-btn kg-connect" onClick={() => setPage("connect")}>
             Connect Wallet
