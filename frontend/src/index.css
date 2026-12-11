@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap");
 
-/* KinGuard theme — Figma style guide. LIGHT is the default theme. */
+/* KinGuard theme. Figma style guide. LIGHT is the default theme. */
 :root,
 html[data-theme="light"] {
   --bg: #f8fafc;
@@ -389,7 +389,7 @@ html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
 .kg-hero-actions .kg-btn { flex: 1; min-width: 160px; }
 .kg-hero-grid { display: grid; gap: 24px; align-items: center; }
 @media (min-width: 760px) {
-  /* Portrait photo gets a narrow column sized to its own ratio — the
+  /* Portrait photo gets a narrow column sized to its own ratio. The
    * text takes the wide column, so the photo is never stretched into
    * a landscape frame or letterboxed. */
   .kg-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }

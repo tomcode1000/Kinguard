@@ -61,18 +61,18 @@ export default function SettingsPanel({
 
       {settingsTab === "caps" && (
         <section className="kg-card">
-          <h2>Per-transaction cap: {ADA(PER_TX_CAP)} ADA</h2>
+          <h2>Cap per transaction: {ADA(PER_TX_CAP)} ADA</h2>
           <p className="kg-muted">Per-day cap: {ADA(DAILY_CAP)} ADA. Caps are set in the validator.</p>
           <p className="kg-muted">
             After {CLEAN_SPENDS_FOR_RAISE} clean small spends, the guardian can raise a
-            pocket&apos;s per-transaction cap. Hard max: {ADA(MAX_PER_TX_CAP)} ADA.
+            pocket&apos;s cap per transaction. Hard max: {ADA(MAX_PER_TX_CAP)} ADA.
           </p>
           {pockets.length === 0 && <p>No pockets yet.</p>}
           {pockets.map((row) => (
             <div key={row.utxo.input.txHash} className="kg-pocket">
               <p>
-                <strong>{TIER_NAMES[row.datum.tier]}</strong> — per tx {ADA(row.datum.perTxCap)} ADA ·
-                clean spends {row.datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE} ·{" "}
+                <strong>{TIER_NAMES[row.datum.tier]}</strong>. Per tx {ADA(row.datum.perTxCap)} ADA,
+                clean spends {row.datum.cleanSpends}/{CLEAN_SPENDS_FOR_RAISE},{" "}
                 {row.datum.capRaiseRequestedAt ? "Cap raise requested" : "No cap raise open"}
               </p>
               {guardian && (
@@ -109,17 +109,17 @@ export default function SettingsPanel({
       {settingsTab === "allowlist" && (
         <section className="kg-card">
           <h2>Allowlist</h2>
-          <p className="kg-muted">Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24h.</p>
+          <p className="kg-muted">Only allowlisted addresses can be paid without guardian approval. New recipients unlock after 24 hours.</p>
           {pockets.length === 0 && <p>No pockets yet.</p>}
           {pockets.map((row) => (
             <div key={row.utxo.input.txHash} className="kg-pocket">
-              <p><strong>{TIER_NAMES[row.datum.tier]}</strong> — {row.datum.allowlist.length} addresses</p>
+              <p><strong>{TIER_NAMES[row.datum.tier]}</strong>. {row.datum.allowlist.length} addresses</p>
               {row.datum.allowlist.map((h) => (
                 <p key={h} className="kg-muted"><code>{shortenHash(h)}</code></p>
               ))}
               {row.datum.pending && (
                 <p className="kg-muted">
-                  Recipient pending 24h unlock:{" "}
+                  New recipient unlocks:{" "}
                   {new Date(row.datum.pending.addedAt + SHIELD_DELAY_MS).toLocaleString()}
                 </p>
               )}
@@ -127,7 +127,7 @@ export default function SettingsPanel({
                 <div>
                   <input
                     className="kg-input"
-                    placeholder="New recipient key hash (unlocks in 24h)"
+                    placeholder="New recipient key hash (unlocks in 24 hours)"
                     value={newRecipient}
                     onChange={(e) => onNewRecipient(e.target.value)}
                   />
@@ -152,8 +152,8 @@ export default function SettingsPanel({
         <section className="kg-card">
           <h2>Curfew</h2>
           <p className="kg-muted">Enforced on chain. These rules cannot be switched off in the UI.</p>
-          <p>Child: 07:00–21:00 UTC</p>
-          <p>Agent: Monday–Friday</p>
+          <p>Child: 07:00 to 21:00 UTC</p>
+          <p>Agent: Monday to Friday</p>
           <p>Grandma: no curfew</p>
         </section>
       )}
@@ -162,7 +162,7 @@ export default function SettingsPanel({
         <section className="kg-card">
           <h2>Inheritance</h2>
           <p className="kg-muted">Named heir: <code>{HEIR_HASH}</code></p>
-          <p>Guardian inactive for 90 days, then a 30-day wait before the heir can claim.</p>
+          <p>Guardian inactive for 90 days, then a wait of 30 days before the heir can claim.</p>
           <p>Any family member can veto during the wait.</p>
         </section>
       )}
@@ -170,8 +170,8 @@ export default function SettingsPanel({
       {settingsTab === "vote" && (
         <section className="kg-card">
           <h2>Family Voting</h2>
-          <p className="kg-muted">Large spends over 20 ADA can be approved by 2-of-3 family members instead of the guardian alone. Each member counts once.</p>
-          {pockets.length === 0 && <p>No pockets yet — family members come from a pocket&apos;s datum.</p>}
+          <p className="kg-muted">Large spends over 20 ADA can be approved by 2 of 3 family members instead of the guardian alone. Each member counts once.</p>
+          {pockets.length === 0 && <p>No pockets yet. Family members come from a pocket&apos;s datum.</p>}
           {pockets.slice(0, 1).map((row) => (
             <div key={row.utxo.input.txHash}>
               {row.datum.family.map((h) => (

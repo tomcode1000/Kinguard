@@ -2,7 +2,7 @@ import type { View } from "../lib";
 
 const VIEWS: View[] = ["guardian", "child", "grandma", "agent"];
 
-/** Bottom tab bar — the only view switcher, so each view has one button. */
+/** Bottom tab bar. The only view switcher, so each view has one button. */
 export default function ViewTabs({
   view,
   onView,

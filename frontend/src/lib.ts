@@ -2,7 +2,7 @@ import { BlockfrostProvider } from "@meshsdk/core";
 
 // Preprod via Demeter's Blockfrost-compatible API. Mesh sends no key header,
 // so the key goes in the hostname (authenticated endpoint). The key comes
-// from VITE_DEMETER_API_KEY in .env.local — never hardcode it.
+// from VITE_DEMETER_API_KEY in .env.local. Never hardcode it.
 export function demeterProvider(): BlockfrostProvider {
   const key = import.meta.env.VITE_DEMETER_API_KEY as string | undefined;
   if (!key) {
