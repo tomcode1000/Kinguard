@@ -17,6 +17,25 @@ ContractsLibrary [4]. Every factual claim in this README is sourced in
 references there. Prices and the "first on Cardano" wording are qualified
 there too — see [17].
 
+## Contents
+
+- [The idea in one minute](#the-idea-in-one-minute)
+- [Architecture](#architecture)
+- [Quick Start](#quick-start)
+- [Off-chain: MeshJS](#off-chain-meshjs)
+- [Frontend](#frontend)
+- [contracts-library (beta)](#contracts-library-beta)
+- [Devnet: Yaci DevKit](#devnet-yaci-devkit)
+- [Network](#network)
+- [For judges — proof table](#for-judges--proof-table)
+- [Demo script](#demo-script)
+- [Preprod deployment](#preprod-deployment)
+- [Profitability — proposed, not proven](#profitability--proposed-not-proven)
+- [Limitations — known gaps, stated honestly](#limitations--known-gaps-stated-honestly)
+- [References](#references)
+- [Licence](#licence)
+- [What is not built (yet)](#what-is-not-built-yet)
+
 ## The idea in one minute
 
 - **Child (age 12):** gets pocket money, buys lunch and books. Cannot buy
