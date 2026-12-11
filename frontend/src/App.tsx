@@ -42,6 +42,7 @@ import PocketCard from "./components/PocketCard";
 import TopBar from "./components/TopBar";
 import StatusLine from "./components/StatusLine";
 import PocketActions from "./components/PocketActions";
+import OverviewStats from "./components/OverviewStats";
 
 /** Spends over 20 ADA inside a pocket need the guardian to co-sign (see on-chain guardian_gate, large_spend_threshold = 20 ADA). */
 export function needsGuardianApproval(amountAda: number): boolean {
@@ -421,20 +422,11 @@ export default function App() {
               <div>
                 <h1>Family overview</h1>
                 <p className="kg-lede">One wallet. Four pockets. Complete control.</p>
-                <div className="kg-overview" aria-label="Family overview">
-                  <div className="kg-stat">
-                    <div className="kg-stat-num">{ADA(totalInPockets)} ADA</div>
-                    <div className="kg-stat-label">Total in pockets</div>
-                  </div>
-                  <div className="kg-stat">
-                    <div className="kg-stat-num">{pockets.length}</div>
-                    <div className="kg-stat-label">Pockets</div>
-                  </div>
-                  <div className="kg-stat">
-                    <div className="kg-stat-num">{ADA(spentTodayTotal)} ADA</div>
-                    <div className="kg-stat-label">Spent today (all pockets)</div>
-                  </div>
-                </div>
+                <OverviewStats
+                  totalInPockets={totalInPockets}
+                  pocketCount={pockets.length}
+                  spentTodayTotal={spentTodayTotal}
+                />
                 {contract && (
                   <button type="button" className="kg-btn" style={{ marginBottom: 12 }} onClick={() => setPage("create")}>
                     Create a pocket +
