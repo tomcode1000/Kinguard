@@ -26,7 +26,7 @@ import { bundledBlueprint } from "./blueprint.generated.js";
 
 /**
  * KinGuard — pocket contract (own Aiken validator
- * `guardian_gate`, see on-chain/validators/guardian.ak), v2.
+ * `guardian_gate`, see on-chain/validators/guardian.ak), v3.
  *
  * A pocket is one UTxO per person, locked at the guardian_gate address.
  * The family vault is a ContractsLibrary smart_wallet (see ./vault.ts);
@@ -37,7 +37,7 @@ import { bundledBlueprint } from "./blueprint.generated.js";
  * 2-of-3 vote of the family members in the pocket datum.
  * The fee cap is a validator parameter: 5 ADA (see MAX_FEE below).
  *
- * Day 4 features (all enforced on chain by guardian_gate v2):
+ * Day 4 features (all enforced on chain by guardian_gate v3):
  * - Panic freeze: the owner freezes their own pocket; only the guardian
  *   unfreezes.
  * - Scam shield: a payout outside the pocket allowlist needs the

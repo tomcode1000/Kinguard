@@ -111,16 +111,18 @@ just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
 
-Test counts (verified 2026-12-10, Day 4): on-chain Aiken **71 checks**,
-off-chain Vitest **77 passed, 1 skipped** (integration, needs a live
-devnet), frontend Vitest **10 passed**. Every rule in
+Test counts (verified 2026-12-11): on-chain Aiken **71 checks**,
+off-chain Vitest **79 passed, 1 skipped** (integration, needs a live
+devnet), frontend Vitest **13 passed**. Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
 2 ADA passes / +1 lovelace fails (Aiken parameter test — the deployed
 cap is 5 ADA, see "Preprod deployment"), exactly 20 ADA owner-only passes /
 20 ADA + 1 lovelace fails. Day 4 added 28 Aiken checks and 14 off-chain
 checks (panic freeze, scam shield, curfew, growing caps, family vote,
-inheritance register). See `docs/REFERENCES.md` for sources and
+inheritance register). 11 Dec added 2 off-chain boundary tests (agent
+weekday curfew, cap-raise delay) and 3 frontend tests for the Day 4
+controls. See `docs/REFERENCES.md` for sources and
 `BUILD_LOG.md` for the full list.
 
 ## Off-chain: MeshJS
@@ -154,7 +156,9 @@ just -f frontend/Justfile dev      # one command: http://localhost:5173
 
 Then connect an Eternl wallet (preprod) in the browser and pick a view.
 Verified on Preprod 2026-12-10 (Day 2): `npm run build` passes; frontend
-Vitest 10 passed (all four views render, plus the large-spend gate);
+Vitest 13 passed (all four views render, plus the large-spend gate, plus
+3 connected-view tests for the Day 4 controls — panic freeze, curfew,
+cap raise, family vote, scam-shield status);
 Vite dev serves HTTP 200 at `http://localhost:5173`; live preprod data
 fetched through the same calls the app uses (`ProtocolSettings.read()` +
 `GuardianContract.findPocketUtxos()`) showed Settings not paused, child
@@ -211,7 +215,7 @@ committed anywhere; `.env.example` holds placeholders only.
 | Claim | Proof |
 |---|---|
 | `just build` passes | On-chain Aiken build + off-chain MeshJS build + frontend Vite build, all green (see `BUILD_LOG.md`) |
-| `just test` passes | On-chain: 71 Aiken checks. Off-chain: 77 Vitest checks (guardian 30, vault 16, settings 9, blueprint 2, CLI/node helpers 13, inheritance 7) + 1 skipped integration. Frontend: 10 Vitest checks (4 views + large-spend gate). Devnet integration: see below |
+| `just test` passes | On-chain: 71 Aiken checks. Off-chain: 79 Vitest checks (guardian 32, vault 16, settings 9, blueprint 2, CLI/node helpers 13, inheritance 7) + 1 skipped integration. Frontend: 13 Vitest checks (4 views + large-spend gate + 3 Day 4 connected-view tests). Devnet integration: see below |
 | Agent tries 500 ADA (over 50 ADA/tx cap) | Reverts — Aiken fail test + off-chain pre-check + preprod build rejection (`docs/runs/2026-12-10-preprod.md`) |
 | Agent tries a non-allowlisted address | Reverts at the vault — the vault's `full_recipient_allow_list` script only allows pocket addresses + guardian. Proven on preprod Day 2: a 5 ADA vault spend to a non-allowlisted address was rejected by script evaluation, no tx landed. The pocket validator (v3) also checks the payout address now — see the scam-shield row below. |
 | Agent tries a 100 ADA fee (over 5 ADA fee cap) | Reverts — Aiken fail test (2 ADA parameter). The deployed pocket cap is 5 ADA; preprod spends paid ~0.30 ADA. |
