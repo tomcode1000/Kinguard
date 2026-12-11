@@ -1,1 +1,29 @@
-{"action":{"default_icon":{"128":"icons/icon128.png","16":"icons/icon16.png","48":"icons/icon48.png"},"default_popup":"app/index.html","default_title":"KinGuard"},"description":"One wallet, four pockets. Kids use crypto safely, grandma is protected from scams, the guardian approves the big stuff, and the family agent pays the bills — all within caps.","host_permissions":["https://*.dmtr.host/*","https://*.demeter.run/*","https://preprod.koios.rest/*"],"icons":{"128":"icons/icon128.png","16":"icons/icon16.png","48":"icons/icon48.png"},"manifest_version":3,"name":"KinGuard — Family Guardian Wallet","permissions":["storage"],"version":"0.1.0"}
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "app/index.html",
+    "default_title": "KinGuard"
+  },
+  "description": "One wallet, four pockets. Kids use crypto safely, grandma is protected from scams, the guardian approves the big stuff, and the family agent pays the bills \u2014 all within caps.",
+  "homepage_url": "https://github.com/tomcode1000/Kinguard",
+  "host_permissions": [
+    "https://*.dmtr.host/*",
+    "https://*.demeter.run/*",
+    "https://preprod.koios.rest/*"
+  ],
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "name": "KinGuard \u2014 Family Guardian Wallet",
+  "permissions": [
+    "storage"
+  ],
+  "version": "0.1.0"
+}
