@@ -531,3 +531,23 @@ describe("theme toggle persists across remounts", () => {
     expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeTruthy();
   });
 });
+
+describe("curfew lines per pocket view", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("child shows 07:00-21:00 and agent shows Mon-Fri", async () => {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: "child" }));
+    expect(await screen.findByText(/Curfew: 07:00\u201321:00 UTC/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "agent" }));
+    expect(await screen.findByText(/Curfew: Mon\u2013Fri/)).toBeTruthy();
+  });
+
+  it("grandma view has no pocket yet", async () => {
+    await enterApp();
+    fireEvent.click(screen.getByRole("button", { name: "grandma" }));
+    expect(await screen.findByText(/No pocket yet/)).toBeTruthy();
+  });
+});
