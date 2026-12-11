@@ -387,6 +387,28 @@ html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
 }
 .kg-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; max-width: 480px; margin-top: 16px; }
 .kg-hero-actions .kg-btn { flex: 1; min-width: 160px; }
+.kg-hero-grid { display: grid; gap: 16px; align-items: center; }
+@media (min-width: 760px) {
+  .kg-hero-grid { grid-template-columns: 1.15fr 1fr; }
+}
+.kg-proof-grid { display: grid; gap: 16px; align-items: center; }
+@media (min-width: 760px) {
+  .kg-proof-grid { grid-template-columns: 1.15fr 1fr; }
+}
+/* Figma photos, cropped from James's own design files. They have dark
+ * backgrounds, so they sit on a dark card in both themes. */
+.kg-photo {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius);
+  object-fit: cover;
+  background: #0b0b0b;
+  box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(57, 255, 20, 0.16);
+}
+.kg-hero-photo { aspect-ratio: 363 / 392; max-height: 420px; }
+.kg-coin-photo { aspect-ratio: 338 / 365; max-height: 360px; }
+.kg-pocket-photo { aspect-ratio: 173 / 372; max-height: 240px; max-width: 220px; margin-left: auto; }
+.kg-shield-photo { aspect-ratio: 328 / 280; max-height: 280px; max-width: 328px; margin: 0 auto 12px; }
 .kg-section { padding: 24px 0; border-bottom: 1px solid var(--line); }
 .kg-steps { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .kg-step {
