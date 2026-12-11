@@ -175,7 +175,7 @@ Demeter key needs adding.
 
 ```bash
 cp frontend/.env.example frontend/.env.local   # add your Demeter preprod key
-just -f frontend/Justfile dev      # one command: http://localhost:5173
+just -f frontend/Justfile dev      # one command: http://localhost:5173 (verified 2026-12-11: serves HTTP 200)
 ```
 
 Then connect an Eternl wallet (preprod) in the browser and pick a view.
