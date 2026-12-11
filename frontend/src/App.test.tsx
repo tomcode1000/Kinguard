@@ -296,7 +296,7 @@ describe("Day 4 controls (connected, with stubbed pockets)", () => {
   it("shows the weekday curfew and Pay bill in the agent view", async () => {
     await enterApp();
     fireEvent.click(screen.getByRole("button", { name: "agent" }));
-    expect(await screen.findByText(/Curfew: Mon–Fri/)).toBeTruthy();
+    expect(await screen.findByText(/Curfew: Mon to Fri/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pay bill" })).toBeTruthy();
     expect(screen.getByText(/Clean spends: 3\/10/)).toBeTruthy();
   });
