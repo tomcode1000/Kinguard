@@ -111,9 +111,9 @@ just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
 
-Test counts (verified 2026-12-11): on-chain Aiken **71 checks**,
-off-chain Vitest **79 passed, 1 skipped** (integration, needs a live
-devnet), frontend Vitest **13 passed**. Every rule in
+Test counts (verified 2026-12-11): on-chain Aiken **111 checks**,
+off-chain Vitest **136 passed, 1 skipped** (integration, needs a live
+devnet), frontend Vitest **41 passed**. Every rule in
 `on-chain/validators/guardian.ak` has a boundary test: exactly 50 ADA
 passes / 51 fails, daily 200 exactly passes / 201 fails, fee exactly
 2 ADA passes / +1 lovelace fails (Aiken parameter test — the deployed
@@ -122,7 +122,12 @@ cap is 5 ADA, see "Preprod deployment"), exactly 20 ADA owner-only passes /
 checks (panic freeze, scam shield, curfew, growing caps, family vote,
 inheritance register). 11 Dec added 2 off-chain boundary tests (agent
 weekday curfew, cap-raise delay) and 3 frontend tests for the Day 4
-controls. See `docs/REFERENCES.md` for sources and
+controls, then a 125-test stress batch (40 Aiken, 57 off-chain,
+28 frontend) that found and fixed a duplicate family-vote counting bug
+(see BUILD_LOG.md). Note: that fix changed the validator, so the
+deployed Preprod pocket script v3 (`a815c4a4`) is stale until a
+redeploy; the Day 1–4 Preprod proofs are history for the pre-fix
+script. See `docs/REFERENCES.md` for sources and
 `BUILD_LOG.md` for the full list.
 
 ## Off-chain: MeshJS
@@ -156,9 +161,10 @@ just -f frontend/Justfile dev      # one command: http://localhost:5173
 
 Then connect an Eternl wallet (preprod) in the browser and pick a view.
 Verified on Preprod 2026-12-10 (Day 2): `npm run build` passes; frontend
-Vitest 13 passed (all four views render, plus the large-spend gate, plus
-3 connected-view tests for the Day 4 controls — panic freeze, curfew,
-cap raise, family vote, scam-shield status);
+Vitest 41 passed (all four views render, plus the large-spend gate, plus
+connected-view tests for the Day 4 controls — panic freeze, curfew,
+cap raise, family vote, scam-shield status, plus boundary tests for the
+gate, empty states, frozen pockets and caps left);
 Vite dev serves HTTP 200 at `http://localhost:5173`; live preprod data
 fetched through the same calls the app uses (`ProtocolSettings.read()` +
 `GuardianContract.findPocketUtxos()`) showed Settings not paused, child
