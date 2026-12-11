@@ -393,4 +393,31 @@ describe("Guardian pocket off-chain", () => {
       contract.applyCapRaisePocket(utxo as never, 101_000_000),
     ).rejects.toThrow(/at most 100000000/);
   });
+
+  it("curfew: agent spends are weekday-only — Sunday no, Monday 00:00 yes", () => {
+    // 2026-12-13 is a Sunday, 2026-12-14 a Monday.
+    expect(withinCurfew(2, Date.UTC(2026, 11, 13, 0, 0))).toBe(false);
+    expect(withinCurfew(2, Date.UTC(2026, 11, 13, 23, 59))).toBe(false);
+    expect(withinCurfew(2, Date.UTC(2026, 11, 14, 0, 0))).toBe(true);
+    expect(withinCurfew(2, Date.UTC(2026, 11, 14, 23, 59))).toBe(true);
+    // Child has no weekday rule (only the 07:00–21:00 window).
+    expect(withinCurfew(0, Date.UTC(2026, 11, 13, 12, 0))).toBe(true);
+  });
+
+  it.runIf(bundled)("rejects applying a cap raise before the delay has passed", async () => {
+    // Chain time 1 minute after the request; the delay is CAP_RAISE_DELAY_MS (10 min).
+    const provider = {
+      fetchAddressUTxOs: async () => [],
+      get: async () => ({ time: 1_796_929_200 + 60 }),
+    };
+    const contract = contractWithProvider(provider);
+    const utxo = pocketUtxo(
+      { ...DATUM, cleanSpends: 10, capRaiseRequestedAt: 1_796_929_200_000 },
+      100_000_000,
+    );
+    expect(CAP_RAISE_DELAY_MS).toBe(600_000);
+    await expect(
+      contract.applyCapRaisePocket(utxo as never, 60_000_000),
+    ).rejects.toThrow(/Cap raise applies after/);
+  });
 });
