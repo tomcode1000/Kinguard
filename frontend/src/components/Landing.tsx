@@ -40,11 +40,13 @@ export default function Landing({
               </button>
             </div>
           </div>
-          <img
-            className="kg-photo kg-hero-photo"
-            src="/assets/hero-family.jpg"
-            alt="A family looking at a laptop together"
-          />
+          <div className="kg-hero-photo-wrap">
+            <img
+              className="kg-photo kg-hero-photo"
+              src="/assets/hero-family.jpg"
+              alt="A family looking at a laptop together"
+            />
+          </div>
         </div>
       </section>
 
