@@ -454,3 +454,60 @@ No on-chain work was done (deploy wallet 7.747521 tADA, below the
 20 tADA floor; Day 4 proofs are complete, no further spending
 planned). Still open: demo video, hosted frontend URL (optional),
 final commit SHA on 13 Dec, team name/email from the kickoff form.
+
+## 100-test stress batch — 2026-12-11 (125 new tests, 1 real bug)
+
+Goal from James: "Load 100 test and push it. Stress test and check and
+correct any bug." Result: **+125 tests** (Aiken 71 → 111, off-chain
+79 → 136 passed + 1 skipped, frontend 13 → 41), each suite run 3+
+times with identical results, no flakiness. Commits, each pushed:
+`6a09503` (Aiken + fix), `98fd970` (off-chain), `14b557f` (frontend).
+
+- Aiken (+40): daily cap 200 exactly / 200+1, stranger-only small
+  spend, family-vote combinations, unknown-tier curfew behaviour,
+  8 datum-tampering cases, frozen+paused, curfew edges (06:59/20:59/
+  21:01, Sunday/Monday/Friday/Saturday), scam-shield delay and
+  script-address payout, panic-freeze/allow-recipient/cap-raise edges,
+  zero-fee spend. Seeded run (`aiken check --seed 42`) identical —
+  the seed only affects property tests, of which there are none.
+- Off-chain (+57): datum round-trips and malformed inputs, redeemer
+  args, curfew property loop (200 seeded random timestamps vs JS Date
+  UTC), shield delay boundaries, spendPocket pre-checks, cap-raise
+  timing, vault constants/prefix/order-sensitivity, inheritance
+  timing, settings proposalTiming. Two test bugs fixed in the tests:
+  a heartbeat arithmetic slip, and an allowlist-reorder assumption —
+  the library hashes the allowlist in order, so reordering changes
+  the script hash (guardians must keep one canonical order).
+- Frontend (+28): gate boundaries (0, negative, 19.99, exactly 20 in
+  every view, 1000 ADA), empty states, connect/disconnect, panic
+  freeze calling the contract, UI spend gates, balances/caps left,
+  frozen state, shield/cap-raise state per pocket, pause visibility.
+  Mock datum tweaks only (child spentToday 45 ADA, agent frozen);
+  no source touched, no bugs found.
+
+**Bug found and fixed — duplicate family-vote counting (on-chain).**
+The vote folded over `tx.extra_signatories`, so one member's signature
+listed twice (`[member2, member2]`) reached the 2-of-3 quorum and a
+30 ADA spend passed. The vote now folds over `pocket.family` and checks
+each member's presence, so each member counts at most once. Regression
+test: `fail_large_spend_duplicate_family_vote_counts_once`. On a real
+chain the witness set likely cannot contain duplicates, so this is
+defence-in-depth — but the logic is now strictly correct. No test was
+weakened anywhere in this batch.
+
+**Consequence: the deployed Preprod pocket script v3 (`a815c4a4`) is
+now stale** — the fix changed validator logic and the blueprint was
+regenerated. Day 1–4 Preprod proofs are history for the pre-fix script.
+A redeploy is needed before any further on-chain proof; none was done
+here (deploy wallet 7.747521 tADA, below the 20 tADA floor, and the task
+forbade Preprod spending). Open finding (not fixed, design decision):
+tiers outside 0/1/2 fall through to the agent (weekday-only) curfew
+arm; a tier-range check would harden this and change the validator
+again.
+
+Tests after this run: Aiken 111 checks, 0 errors; off-chain Vitest
+136 passed, 1 skipped; frontend Vitest 41 passed; `just build` PASS;
+frontend `npm run build` PASS. Still open: demo video, hosted frontend
+URL (optional), final commit SHA on 13 Dec, team name/email from the
+kickoff form, Preprod redeploy of the fixed validator (needs a deploy
+wallet top-up from James).
