@@ -2,7 +2,7 @@ import Logo from "./Logo";
 import type { View } from "../lib";
 
 /** Public landing page. Every number here is real: 294 tests (Aiken 111,
- * off-chain 136, frontend 47), 42 commits, proven on Cardano Preprod.
+ * off-chain 136, frontend 47), four pockets in one wallet, proven on Cardano Preprod.
  * No invented totals, no USD conversions, no photos. */
 export default function Landing({
   onConnect,
@@ -102,7 +102,7 @@ export default function Landing({
         <p className="kg-lede">KinGuard is deployed on Cardano Preprod. Every claim has a transaction hash in the repo.</p>
         <div className="kg-proof-strip">
           <div className="kg-proof"><div className="kg-proof-num">294</div><div className="kg-proof-label">Tests (Aiken 111, off-chain 136, frontend 47)</div></div>
-          <div className="kg-proof"><div className="kg-proof-num">42</div><div className="kg-proof-label">Commits on GitHub</div></div>
+          <div className="kg-proof"><div className="kg-proof-num">4</div><div className="kg-proof-label">Pockets in one wallet</div></div>
           <div className="kg-proof"><div className="kg-proof-num">Preprod</div><div className="kg-proof-label">Cardano testnet, live proofs</div></div>
         </div>
         <div className="kg-hero-actions">
