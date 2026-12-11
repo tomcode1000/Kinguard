@@ -545,6 +545,7 @@ export default function App() {
                   </div>
                   <input
                     className="kg-input"
+                    aria-label="Search transactions"
                     placeholder="Search transactions…"
                     value={activityQuery}
                     onChange={(e) => setActivityQuery(e.target.value)}
