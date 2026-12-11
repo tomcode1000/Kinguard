@@ -2,7 +2,9 @@
 
 A family guardian wallet for child, elderly parent, guardian and agent pockets.
 
-**Kids will use crypto behind your back. Give them a pocket you can see.**
+**One wallet. Four pockets. Everyone protected.**
+
+Child, grandma, guardian, and agent — each with their own pocket, limits, and rules, enforced on chain, not on trust.
 
 One Cardano wallet for a whole family — plus the family agent helper. The
 guardian holds the vault. Each person gets a pocket with caps the guardian
