@@ -35,6 +35,7 @@ describe("demeterProvider", () => {
   });
 
   it("throws when VITE_DEMETER_API_KEY is not set", () => {
+    vi.stubEnv("VITE_DEMETER_API_KEY", "");
     expect(() => demeterProvider()).toThrow(/VITE_DEMETER_API_KEY is not set/);
   });
 
