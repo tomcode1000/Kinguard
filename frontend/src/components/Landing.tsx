@@ -28,8 +28,9 @@ export default function Landing({
               <span className="kg-accent">Everyone protected.</span>
             </h1>
             <p className="kg-lede">
-              Child, grandma, guardian, and agent. Each has their own pocket, limits, and
-              rules, enforced on chain, not on trust.
+              You don't have to ban your kids, worry about grandma, or leave your agent
+              unsupervised, because one wallet gives each of them their own pocket with
+              spending caps, allowlists, and guardian approval built in.
             </p>
             <div className="kg-hero-actions">
               <button type="button" className="kg-btn" onClick={onConnect}>
