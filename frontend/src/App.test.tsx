@@ -182,8 +182,7 @@ describe("landing page (default, no wallet)", () => {
     expect(screen.getByText(/Everyone protected\./)).toBeTruthy();
     expect(screen.getByText(/You don't have to ban your kids/)).toBeTruthy();
     expect(screen.getByText(/Parents ban crypto\. Kids use it anyway\./)).toBeTruthy();
-    expect(screen.getByAltText("A family looking at a laptop together")).toBeTruthy();
-    expect(screen.getByAltText("Cardano coin")).toBeTruthy();
+    expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(screen.getByText("360")).toBeTruthy();
     expect(screen.getByText(/Tests \(Aiken 111, off-chain 191, frontend 58\)/)).toBeTruthy();
     expect(screen.getByText("Pockets in one wallet")).toBeTruthy();
@@ -202,8 +201,10 @@ describe("landing page (default, no wallet)", () => {
   });
 
   it("warns when Demeter is not configured", () => {
+    vi.stubEnv("VITE_DEMETER_API_KEY", "");
     render(<App />);
     expect(screen.getByText("Set VITE_DEMETER_API_KEY in .env.local first.")).toBeTruthy();
+    vi.unstubAllEnvs();
   });
 });
 
