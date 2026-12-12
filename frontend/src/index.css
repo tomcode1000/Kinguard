@@ -410,8 +410,8 @@ html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
 .kg-hero-photo-wrap::before {
   content: "";
   position: absolute;
-  inset: -24px -16px;
-  background: radial-gradient(closest-side, rgba(57, 255, 20, 0.28), transparent 72%);
+  inset: -32px -24px;
+  background: radial-gradient(closest-side, rgba(57, 255, 20, 0.38), transparent 72%);
   border-radius: 50%;
   z-index: 0;
 }
@@ -424,14 +424,18 @@ html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
   .kg-proof-grid { grid-template-columns: 1.15fr 1fr; }
 }
 /* Figma photos, cropped from James's own design files. They have dark
- * backgrounds, so they sit on a dark card in both themes. */
+ * backgrounds, so the edges fade into the page with a soft mask instead
+ * of a hard card border, and a soft shadow lifts them off the page. */
 .kg-photo {
   display: block;
   width: 100%;
   border-radius: var(--radius);
   object-fit: cover;
   background: #0b0b0b;
-  box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(57, 255, 20, 0.16);
+  border: none;
+  box-shadow: 0 16px 48px rgba(57, 255, 20, 0.12), 0 4px 16px rgba(0, 0, 0, 0.16);
+  -webkit-mask-image: radial-gradient(ellipse 97% 97% at 50% 50%, #000 84%, transparent 99%);
+  mask-image: radial-gradient(ellipse 97% 97% at 50% 50%, #000 84%, transparent 99%);
 }
 .kg-hero-photo {
   width: 100%;
