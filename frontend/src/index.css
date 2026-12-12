@@ -258,12 +258,27 @@ h3 { font-size: 18px; font-weight: 700; margin: 0 0 8px; }
   padding: 6px 12px;
   margin-bottom: 12px;
 }
+.kg-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--green);
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+html[data-theme="dark"] .kg-eyebrow::before {
+  background: var(--lime);
+  box-shadow: 0 0 8px rgba(57, 255, 20, 0.8);
+}
 .kg-lede { color: var(--muted); font-size: 16px; margin: 0 0 16px; }
 .kg-muted { color: var(--muted); font-size: 13px; }
 .kg-note { color: var(--muted); font-size: 13px; margin: 8px 0 4px; }
 .kg-tagline { color: var(--muted); font-size: 13px; margin: 12px 0 16px; }
 .kg-accent { color: var(--green); }
 html[data-theme="dark"] .kg-accent { color: var(--lime); }
+html[data-theme="dark"] .kg-hero h1 .kg-accent { text-shadow: 0 0 24px rgba(57, 255, 20, 0.35); }
 
 /* ---------- Cards, buttons, inputs ---------- */
 .kg-card {
@@ -378,9 +393,33 @@ html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
 
 /* ---------- Landing ---------- */
 .kg-hero {
+  position: relative;
   padding: 32px 0 24px;
   border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(640px 340px at 88% -40px, rgba(57, 255, 20, 0.16), transparent 70%),
+    radial-gradient(460px 260px at 6% 0, rgba(30, 122, 12, 0.10), transparent 70%);
 }
+html[data-theme="dark"] .kg-hero {
+  background:
+    radial-gradient(680px 360px at 88% -40px, rgba(57, 255, 20, 0.22), transparent 70%),
+    radial-gradient(520px 280px at 6% 0, rgba(57, 255, 20, 0.09), transparent 70%);
+}
+/* Faint dot texture across the hero, fading out toward the bottom. */
+.kg-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.10) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+  pointer-events: none;
+}
+html[data-theme="dark"] .kg-hero::before {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.10) 1px, transparent 1.5px);
+}
+.kg-hero-grid { position: relative; z-index: 1; }
 .kg-hero h1 { font-size: 40px; }
 @media (min-width: 760px) {
   .kg-hero h1 { font-size: 48px; }
@@ -418,6 +457,22 @@ html[data-theme="dark"] .kg-badge-frozen { color: #fca5a5; }
 .kg-hero-photo-wrap img {
   position: relative;
   z-index: 1;
+}
+/* Floating lime tile above the hero photo, like a 3D accent floating
+ * off the page. It sits outside the photo, so it never covers the
+ * family or the laptop. */
+.kg-hero-photo-wrap::after {
+  content: "";
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  top: -14px;
+  right: -8px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #39ff14, #1e7a0c);
+  box-shadow: 0 10px 32px rgba(57, 255, 20, 0.45);
+  transform: rotate(12deg);
+  z-index: 2;
 }
 .kg-proof-grid { display: grid; gap: 16px; align-items: center; }
 @media (min-width: 760px) {
