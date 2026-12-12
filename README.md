@@ -145,10 +145,11 @@ inheritance register). 11 Dec added 2 off-chain boundary tests (agent
 weekday curfew, cap-raise delay) and 3 frontend tests for the Day 4
 controls, then a 125-test stress batch (40 Aiken, 57 off-chain,
 28 frontend) that found and fixed a duplicate family-vote counting bug
-(see BUILD_LOG.md). Note: that fix changed the validator, so the
-deployed Preprod pocket script v3 (`a815c4a4`) is stale until a
-redeploy; the Day 1–4 Preprod proofs are history for the pre-fix
-script. See `docs/REFERENCES.md` for sources and
+(see BUILD_LOG.md). That fix changed the validator, so the deployed
+Preprod pocket script v3 (`a815c4a4`) went stale; it was redeployed on
+2026-12-12 as v4 (`31b13ce8…`, see "Preprod deployment"), with the key
+flows re-proven on chain — the Day 1–4 Preprod proofs are history for
+the pre-fix script. See `docs/REFERENCES.md` for sources and
 `BUILD_LOG.md` for the full list.
 
 ## Off-chain: MeshJS
@@ -252,7 +253,7 @@ Feature pages with the full proof for each rule: [`docs/features/caps-and-cosign
 | Panic freeze | Works — Day 4: owner panic-freeze tx `68f84373…`, pocket `frozen: true`; spend while frozen rejected by script evaluation; guardian unfreeze tx `b71a0543…`; spend 5 ADA after unfreeze tx `a9b4a4ad…`. |
 | Curfew | Works — Day 4: child spend at 23:00 UTC and agent spend on Saturday both rejected by script evaluation (`Spend[0]` / `Spend[1] failed`, pocket script `a815c4a4…`); agent weekday spend 5 ADA tx `c977ab09…`; grandma 23:00 spend 5 ADA tx `5665e37d…` (elder tier has no curfew). |
 | Growing caps | Works — Day 4: 10 × 5 ADA clean spends, cap-raise request tx `8025ac5d…`, apply before the delay rejected by script evaluation, apply after the delay tx `be39569b…` (cap 50 → 60 ADA, clean spends reset), refill +50 ADA tx `64afd46d…`, spend 55 ADA under the new cap tx `77f99f8e…` (over the old 50 ADA cap). Hard max 100 ADA/tx. |
-| Family vote (2-of-3) | Works — Day 4: large spend with one family vote rejected by script evaluation (`Spend[1] failed`, pocket script `a815c4a4…`); 30 ADA spend with 2-of-3 family vote tx `1dd851e4…`. Pocket level — the vault config stays 1-of-1 (see Limitations). Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
+| Family vote (2-of-3) | Works — Day 4: large spend with one family vote rejected by script evaluation (`Spend[1] failed`, pocket script `a815c4a4…`); 30 ADA spend with 2-of-3 family vote tx `1dd851e4…`. Re-proven 2026-12-12 under the fixed v4 script (`31b13ce8…`): one-vote and duplicate-vote large spends both rejected by script evaluation, 2-of-3 vote 30 ADA spend tx `84d8a148…` (block 5520524). Pocket level — the vault config stays 1-of-1 (see Limitations). Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
 | Inheritance | Works — Day 4, on a dedicated demo vault: register launch tx `d72c58b0…` (heir `64448317…`, lastSeen 2026-12-10, claimable after 90 days); backdate to 91 days without a heartbeat applied tx `f894f67f…` (claimable now: true); demo vault mint tx `22f709e0…`; claim proposed tx `51d47845…`; veto tx `c743e97a…` (pending overwritten to guardian + member3, claim never applied); claim re-proposed tx `42763566…`; claim applied tx `e18796b1…` (current members [`64448317`]); heir spend 5 ADA tx `16434e7c…`. Production timers are 90-day inactivity + 30-day wait; the demo wait is 10 minutes. Honest limit: the claim proposal is admin-signed in the demo, not heir-signed (see Limitations). |
 | Large spend without guardian co-sign | Reverts — Aiken fail test (30 ADA, owner only) |
 | Agent spends 10 tADA to an allowlisted seller | Works — preprod tx `87446ed8…` (block 5513279, fee 0.303462 ADA) |
@@ -295,7 +296,7 @@ transaction proofs in [`docs/runs/2026-12-10-preprod.md`](docs/runs/2026-12-10-p
 | Vault `smart_wallet` | Script hash `6093fd49c7aab3c705599c319399db09397aea4f9b9f27332b379572`, address `addr_test1wpsf8l2fc74t83c9txwrryuemvynj7h2f7de7fen9vme2ussxp2kk`, token `66616d696c792d7661756c74` ("family-vault") |
 | Vault config Settings | Policy `fa43f5225298983c7214505d428e8618f9e95df45e60960afd70d833`, token `73657474696e6773`, address `addr_test1wray8afz22vfs0rjz3g96s5wscv0n62a730xp9s2l4cdsvcut3tlu` |
 | Deployed vault spenders (3 of 5) | `lovelace_spending_limit` `d513e1d36750f575ba27ba7628bdd73d5f0ab0e05582add3db64f46d`, `lovelace_spending_period_limit` `ba65eb220ed4b1385576422fb10666cfc807bd05154e8d799b2dbd8f`, `full_recipient_allow_list` `871f2730e145d4a6cf295ec1e250552a73278c742755d94294287d4e` |
-| Pocket validator `guardian_gate` v3 (Day 4) | Script hash `a815c4a49af5f5f35820a9bd573e8181e6a30e03243abb32903801ed`, address `addr_test1wz5pt39ynt6ltu6cyz5m64e7sxq7dgcwqvjr4wejjquqrmg7rphfa` — panic freeze, scam shield, curfew, growing caps, family vote. The v1 script above is history; v3 pockets are fresh. |
+| Pocket validator `guardian_gate` v4 (redeploy 2026-12-12) | Script hash `31b13ce874829c361099be0befbb00aac12148bc6b947e8845aa2325`, address `addr_test1wqcmz08gwjpfcdssnxlqhmamqz4vzg2gh34egl5ggk4zxfg4g96gf` — the duplicate family-vote counting fix (each member counts at most once). The v3 script above is history; v4 pockets are fresh. Full proofs in `docs/runs/2026-12-12-preprod-redeploy.md`. |
 | Inheritance register (Day 4) | Address `addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2`, launch tx `d72c58b0…`, heir `64448317…` (see `off-chain/inheritance.json`) |
 | Demo vault config (Day 4) | Address `addr_test1wz64q68j3lwz58g9x40qyelq9us0zq8lwljs6tllefchksgrt4d70`, launch tx `67e86380…`, apply delay 600,000 ms (10 min demo; production 30 days) |
 | Demo vault (Day 4 inheritance) | Address `addr_test1wz9cvgmlsfx2z80ulecvrvfxug6j59pgkwsl9rnj5k7rfpsehhj03`, mint tx `22f709e0…`, token `66616d696c792d7661756c742d64656d6f` ("family-vault-demo"), 3 scripts like production |
@@ -351,6 +352,26 @@ main vault 10 ADA, demo vault 17 ADA, James's wallet 9,394.831243
 tADA, v1 pockets 120 ADA (leftover), v2 pockets 160 ADA
 (unspendable under the v2 script — see the run file for the
 validity-range time bug it found).
+Redeploy 2026-12-12 (v4 pockets at
+`addr_test1wqcmz08gwjpfcdssnxlqhmamqz4vzg2gh34egl5ggk4zxfg4g96gf`,
+script `31b13ce8…`, after James's 10,000 tADA top-up
+`b5b70632…` block 5520282): child pocket `0b20592e…` (block 5520511,
+40 ADA), vote pocket `4c5a4705…` (5520512, 60 ADA), grandma pocket
+`61ed96cc…` (5520513, 20 ADA), demo child pocket `d2045881…`
+(5520515, 100 ADA, left full for the demo video); child 5 ADA spend
+`2733e2a9…` (5520518), freeze `997446e2…` (5520520), spend-while-frozen
+rejected by script evaluation, unfreeze `a7a8afcd…` (5520522),
+guardian co-sign 30 ADA spend `ca9c0979…` (5520523), one-vote large
+spend rejected by script evaluation, duplicate-vote large spend
+rejected by script evaluation (one member listed twice counts once),
+2-of-3 family-vote 30 ADA spend `84d8a148…` (5520524), grandma 5 ADA
+spend `bd3dba6a…` (5520525). Final state after the redeploy (verified
+via Koios): deploy wallet 9,784.589051 tADA, v4 pockets 150 ADA,
+main vault 10 ADA, James's wallet 9,464.831243 tADA. Full proofs in
+`docs/runs/2026-12-12-preprod-redeploy.md`. Known gap: the vault
+allowlist does not include the v4 pocket address, so vault-to-v4-pocket
+top-ups need a vault redeploy; pockets were funded from the deploy
+wallet instead.
 
 Two things the deploy changed in the code, both proven necessary on
 chain (see `docs/runs/2026-12-10-preprod.md` for the full story):
@@ -434,9 +455,17 @@ one orphaned vault-config Settings UTxO holds 1.5 tADA at
   wrapper (`extension/`) reuses the web app UI, but there is no
   `window.cardano.kinguard` for other dApps yet, and in-popup wallet
   connect does not work — see `extension/README.md`.
-- **Deploy wallet is nearly empty after Day 4** (7.75 tADA). No
-  further preprod spending is planned from it; a new run would need
-  a fresh top-up (the main vault holds 10 ADA).
+- **Vault allowlist does not include the v4 pocket address.** The
+  vault's `full_recipient_allow_list` was built with the v1 pocket
+  address and the deploy wallet, so a vault spend to a v4 pocket would
+  be rejected by the allowlist script. Vault-to-pocket top-ups need a
+  vault redeploy with the new pocket address in the allowlist (not
+  done in the 2026-12-12 redeploy; the vault itself is unchanged).
+  Pockets were funded directly from the deploy wallet instead.
+- **Deploy wallet after the 2026-12-12 redeploy** holds 9,784.59 tADA
+  (James topped it up with 10,000 tADA on 12 Dec; 220 ADA went to the
+  four v4 pockets, ~3.16 ADA in fees). The demo child pocket holds
+  100 ADA for the demo video.
 
 ## References
 
