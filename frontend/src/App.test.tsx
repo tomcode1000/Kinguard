@@ -180,7 +180,7 @@ describe("landing page (default, no wallet)", () => {
     const { container } = render(<App />);
     expect(screen.getByText(/One wallet\. Four pockets\./)).toBeTruthy();
     expect(screen.getByText(/Everyone protected\./)).toBeTruthy();
-    expect(screen.getByText(/Child, grandma, guardian, and agent/)).toBeTruthy();
+    expect(screen.getByText(/You don't have to ban your kids/)).toBeTruthy();
     expect(screen.getByText(/Parents ban crypto\. Kids use it anyway\./)).toBeTruthy();
     expect(screen.getByAltText("A family looking at a laptop together")).toBeTruthy();
     expect(screen.getByAltText("Cardano coin")).toBeTruthy();
