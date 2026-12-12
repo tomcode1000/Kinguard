@@ -131,7 +131,9 @@ html[data-theme="dark"] .kg-wordmark em { color: var(--lime); }
   font-weight: 700;
   cursor: pointer;
 }
-.kg-connect { width: auto; min-height: 40px; font-size: 14px; padding: 8px 16px; }
+/* More specific than .kg-btn below, so the top bar button stays its
+ * natural width instead of stretching full width. */
+.kg-topbar .kg-btn.kg-connect { width: auto; min-height: 40px; font-size: 14px; padding: 8px 16px; }
 .kg-wallet-chip {
   display: inline-flex;
   align-items: center;
