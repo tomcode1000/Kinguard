@@ -1,0 +1,26 @@
+{
+  "adminKeyHash": "4d5ed6f1886f1327a19926f0200c6fd3c45b8a3f3a64e0495b72fce4",
+  "config": {
+    "members": [
+      "4d5ed6f1886f1327a19926f0200c6fd3c45b8a3f3a64e0495b72fce4",
+      "d23972e132bc0474eb539c0470900da31a199a8fa05a406c0f2a7b54",
+      "2ab1a2ba15dc3a7fcbcbbf8a5bddd868319065582e5518a01312fbb5"
+    ],
+    "threshold": 2
+  },
+  "configDeployment": {
+    "applyDelay": 0,
+    "authKeyHash": "4d5ed6f1886f1327a19926f0200c6fd3c45b8a3f3a64e0495b72fce4",
+    "seedUtxo": {
+      "outputIndex": 2,
+      "txHash": "bd3dba6aa1ee156014f5c101ff2b14bc17c2243b1344d12feb3eb04952988590"
+    }
+  },
+  "seedUtxo": {
+    "outputIndex": 1,
+    "txHash": "95063ae2ced7b9c9980c4e2800d19b7d82b331a30be6afc4ccfe26513d7366da"
+  },
+  "vaultAddress": "addr_test1wz5mdlpfldn0jen75q6dpurljwfs5yl395n6juw9alvvpcgmxpmwh",
+  "walletScriptHash": "a9b6fc29fb66f9667ea034d0f07f93930a13f12d27a971c5efd8c0e1",
+  "walletTokenName": "66616d696c792d7661756c74"
+}
