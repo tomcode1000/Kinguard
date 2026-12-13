@@ -113,6 +113,6 @@ pocket script); the pocket now holds two datum UTxOs with identical datums
 ## Tests
 
 - `just test`: Aiken **111 checks, 0 errors**; off-chain **191 passed,
-  1 skipped**; devnet integration skipped (no devnet on the VM).
+  1 skipped**; devnet integration skipped (no devnet locally).
 - Frontend: **58 passed** (separate run, `npm test` in `frontend/`).
 - Total: **360 checks**.

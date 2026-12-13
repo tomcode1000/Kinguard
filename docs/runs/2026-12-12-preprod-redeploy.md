@@ -107,6 +107,6 @@ video: the README demo script's steps 1–2 and 7 run against it.
 ## Tests
 
 - `just test`: Aiken **111 checks, 0 errors**; off-chain **191 passed,
-  1 skipped**; devnet integration skipped (no devnet on the VM).
+  1 skipped**; devnet integration skipped (no devnet locally).
 - Frontend: **58 passed** (separate run, `npm test` in `frontend/`).
 - Total: **360 checks**.
