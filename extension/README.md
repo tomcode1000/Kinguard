@@ -31,7 +31,7 @@ paths (verified by the build script).
   inside the extension and is the next step after the hackathon, not
   part of this build. Nothing here pretends to be a provider.
 - The extension was not loaded in a real Chrome in this session (no
-  browser on the VM); it was validated by manifest/JSON checks and a
+  browser here); it was validated by manifest/JSON checks and a
   successful frontend build. Load it in Chrome to try the popup.
 
 ## Popup size and layout
