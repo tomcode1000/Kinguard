@@ -7,16 +7,16 @@ Winners notified by 20 Dec.
 
 ## What the final submission needs
 
-| Item | Status (11 Dec 2026) |
+| Item | Status (13 Dec 2026) |
 |---|---|
 | Public GitHub repo, created after the start, first commit = `cardano-init` scaffold | ✅ Done — https://github.com/tomcode1000/Kinguard, first commit `8d215e7` (cardano-init 0.6.1 only, no AGENTS.md/CLAUDE.md) |
-| Kickoff form (due 10 Dec 23:59 UTC) | ✅ Done — submitted by James on 10 Dec. Team name/email he used were not stated in chat, so the pitch files (kept out of the repo in `~/workspace/kinguard-pitch/`) keep `[TEAM NAME]` / `[EMAIL]` placeholders. Fill them in from the kickoff form before 13 Dec. |
-| Validators deployed to Preprod, script addresses + policy IDs in README | ✅ Done — pocket v4 (`31b13ce8…`, `addr_test1wqcmz08gwjpfcdssnxlqhmamqz4vzg2gh34egl5ggk4zxfg4g96gf`) deployed 2026-12-12 with the duplicate-vote fix; key flows re-proven on chain (see README "Preprod deployment" and `docs/runs/2026-12-12-preprod-redeploy.md`). Day 1–4 proofs are history for the pre-fix v3 script. Known gap: the vault allowlist does not include the v4 pocket address, so vault-to-v4-pocket top-ups need a vault redeploy. |
+| Kickoff form (due 10 Dec 23:59 UTC) | ✅ Done — submitted by James on 10 Dec. Team: Topspot team, tolulopetns@gmail.com (given 13 Dec); the pitch files (kept out of the repo in `~/workspace/kinguard-pitch/`) now carry them. |
+| Validators deployed to Preprod, script addresses + policy IDs in README | ✅ Done — pocket v4 (`31b13ce8…`, `addr_test1wqcmz08gwjpfcdssnxlqhmamqz4vzg2gh34egl5ggk4zxfg4g96gf`) deployed 2026-12-12 with the duplicate-vote fix; key flows re-proven on chain (see README "Preprod deployment" and `docs/runs/2026-12-12-preprod-redeploy.md`). Day 1–4 proofs are history for the pre-fix v3 script. Vault v2 deployed 2026-12-13 with the v4 pocket allowlisted; vault-to-v4-pocket top-up proven on chain (see `docs/runs/2026-12-13-vault-v2.md`). |
 | `just build` and `just test` pass, own validator tests added | ✅ Done — Aiken 111, off-chain 191 passed + 1 skipped, frontend 58 (360 checks total, verified 2026-12-11 by `just test`). Devnet e2e never ran locally (Yaci DevKit blocked); Preprod is the live end-to-end evidence. |
 | Frontend runs against Preprod with one documented command, `.env.example` ships, accepts the user's Blockfrost/Koios key | ✅ Done — `just -f frontend/Justfile dev` → http://localhost:5173; `frontend/.env.example` holds the deployed Settings values, only `VITE_DEMETER_API_KEY` to add |
-| Final commit SHA for judging | ✅ Redeploy commits `12713bb`–`d1634b1` (115 commits, 2026-12-12) — v4 pocket validator deployed and re-proven on Preprod, pitch regenerated to match (final commit `d1634b1`). If any commit lands after `d1634b1` before the 13 Dec 18:00 UTC submission, update this row and the pitch to that SHA. |
+| Final commit SHA for judging | ✅ The HEAD commit of this repo at submission on 13 Dec 2026 (the v4 pocket validator was deployed and re-proven on Preprod on 12 Dec; website fixes landed at `7d254b4`, 121 commits; this checklist update is the final commit). The pitch final-commit line cites the submitted SHA. |
 | Hosted frontend URL (optional) | ⏳ Not hosted yet — the frontend is verified locally against Preprod. Hosting is optional for the submission. |
-| Demo video | ⏳ Not made yet — record a short walkthrough (guardian view, child spend, panic freeze, curfew, vault) before 13 Dec 18:00 UTC. |
+| Demo video | ✅ Made 12 Dec 2026 — 2:06 desktop walkthrough (v3, normal zoom) with James's voiceover, Preprod tx hashes on screen (no live signing shown; agent spend presented as the Day 3 proof). Not required by the rules; held outside the repo pending James's approval and upload route. |
 | Pitch PDF (if not shortlisted, due 15 Dec 18:00 UTC) | ✅ Ready — kept OUT of the repo at `~/workspace/kinguard-pitch/pitch.pdf` (4 pages, generated from `pitch.html`, same claims as `pitch.md`). Do not re-add it to the repo. Update the final-commit line on 13 Dec and regenerate if the commit changes. |
 | Shortlisted presentation (15 Dec, ~20-min recorded call) | ⏳ Only if shortlisted — prepare the demo script in README ("Demo script") plus the Day 4 plot twists. |
 
