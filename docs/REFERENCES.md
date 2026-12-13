@@ -49,7 +49,7 @@ README and spec, and are not listed here as external facts.
 - Also: https://github.com/input-output-hk/cardano-init
 - What it proves: the scaffold, the stack used here, and the flag.
   The version used here, 0.6.1, is from the local
-  `cardano-init --version` output on the build VM, not from a web
+  `cardano-init --version` output locally, not from a web
   source — no version number was stated on the docs pages checked.
 
 ## [4] ContractsLibrary
@@ -263,8 +263,8 @@ README and spec, and are not listed here as external facts.
 - URL: https://demeter.run/docs/blockfrost
 - Also: Demeter, Free tier — https://demeter.run/free-tier
 - What it proves: the preprod provider used here, its endpoint,
-  its auth methods, and its free limits. Verified live from this
-  VM on 2026-12-10: the authenticated endpoint returned the
+  its auth methods, and its free limits. Verified live locally
+  on 2026-12-10: the authenticated endpoint returned the
   latest preprod block, height 5,512,349, epoch 330.
 
 ## [17] "First on Cardano" — qualified claim

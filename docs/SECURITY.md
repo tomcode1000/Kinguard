@@ -27,7 +27,7 @@ mainnet key, a mnemonic, or any secret in an issue.
 ## Secrets
 
 - Never commit `.env.local`, a mnemonic, a Demeter key, or a Blockfrost key.
-  The deploy wallet mnemonic lives only in `off-chain/.env.local` on the
-  build VM (gitignored, mode 600).
+  The deploy wallet mnemonic lives only in `off-chain/.env.local`,
+  kept locally (gitignored, mode 600).
 - The `abandon` test mnemonic that appears in test files is the public
   standard test vector, devnet only, never funded on mainnet.

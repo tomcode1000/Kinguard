@@ -33,5 +33,5 @@ What each attack is stopped by — and what is not yet stopped.
   guardian freezes it. The daily cap bounds the loss; it does not prevent it.
 - **Guardian key loss**: no recovery path except the inheritance flow, which
   needs 90 days of inactivity + a 30-day wait.
-- **Devnet e2e** never ran on this VM (Yaci DevKit blocked); Preprod is the
+- **Devnet e2e** never ran locally (Yaci DevKit blocked); Preprod is the
   live end-to-end evidence.

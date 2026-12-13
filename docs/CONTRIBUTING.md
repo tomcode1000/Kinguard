@@ -17,9 +17,9 @@ rules below keep it submittable.
 
 - `just build` — builds on-chain + off-chain + frontend.
 - `just test` — Aiken checks, off-chain Vitest, frontend Vitest. Devnet e2e
-  is skipped on this VM (Yaci DevKit blocked); Preprod is the live evidence.
+  is skipped locally (Yaci DevKit blocked); Preprod is the live evidence.
 - One logical change per commit, small and atomic. Push via SSH over port 443
-  through the egress proxy (see `~/AGENTS.md` in the agent workspace, not in
+  through the egress proxy (see the local workspace notes, not in
   this repo).
 - Every new feature needs four proofs or it does not ship: Aiken success +
   fail tests, off-chain pre-check, Preprod success tx, Preprod rejection tx.
