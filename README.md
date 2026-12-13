@@ -253,7 +253,7 @@ Feature pages with the full proof for each rule: [`docs/features/caps-and-cosign
 | Panic freeze | Works — Day 4: owner panic-freeze tx `68f84373…`, pocket `frozen: true`; spend while frozen rejected by script evaluation; guardian unfreeze tx `b71a0543…`; spend 5 ADA after unfreeze tx `a9b4a4ad…`. |
 | Curfew | Works — Day 4: child spend at 23:00 UTC and agent spend on Saturday both rejected by script evaluation (`Spend[0]` / `Spend[1] failed`, pocket script `a815c4a4…`); agent weekday spend 5 ADA tx `c977ab09…`; grandma 23:00 spend 5 ADA tx `5665e37d…` (elder tier has no curfew). |
 | Growing caps | Works — Day 4: 10 × 5 ADA clean spends, cap-raise request tx `8025ac5d…`, apply before the delay rejected by script evaluation, apply after the delay tx `be39569b…` (cap 50 → 60 ADA, clean spends reset), refill +50 ADA tx `64afd46d…`, spend 55 ADA under the new cap tx `77f99f8e…` (over the old 50 ADA cap). Hard max 100 ADA/tx. |
-| Family vote (2-of-3) | Works — Day 4: large spend with one family vote rejected by script evaluation (`Spend[1] failed`, pocket script `a815c4a4…`); 30 ADA spend with 2-of-3 family vote tx `1dd851e4…`. Re-proven 2026-12-12 under the fixed v4 script (`31b13ce8…`): one-vote and duplicate-vote large spends both rejected by script evaluation, 2-of-3 vote 30 ADA spend tx `84d8a148…` (block 5520524). Pocket level — the vault config stays 1-of-1 (see Limitations). Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
+| Family vote (2-of-3) | Works — Day 4: large spend with one family vote rejected by script evaluation (`Spend[1] failed`, pocket script `a815c4a4…`); 30 ADA spend with 2-of-3 family vote tx `1dd851e4…`. Re-proven 2026-12-12 under the fixed v4 script (`31b13ce8…`): one-vote and duplicate-vote large spends both rejected by script evaluation, 2-of-3 vote 30 ADA spend tx `84d8a148…` (block 5520524). Vault level too since 2026-12-13: vault v2 runs a 2-of-3 config — 1-of-3 vault spend rejected by script evaluation (`Spend[0] failed`, vault script `a9b6fc29…`), 2-of-3 vault spend 5 ADA tx `591ebe1b…` (block 5524388). Same-key caveat: owner and guardian are the same deploy key in this solo demo. |
 | Inheritance | Works — Day 4, on a dedicated demo vault: register launch tx `d72c58b0…` (heir `64448317…`, lastSeen 2026-12-10, claimable after 90 days); backdate to 91 days without a heartbeat applied tx `f894f67f…` (claimable now: true); demo vault mint tx `22f709e0…`; claim proposed tx `51d47845…`; veto tx `c743e97a…` (pending overwritten to guardian + member3, claim never applied); claim re-proposed tx `42763566…`; claim applied tx `e18796b1…` (current members [`64448317`]); heir spend 5 ADA tx `16434e7c…`. Production timers are 90-day inactivity + 30-day wait; the demo wait is 10 minutes. Honest limit: the claim proposal is admin-signed in the demo, not heir-signed (see Limitations). |
 | Large spend without guardian co-sign | Reverts — Aiken fail test (30 ADA, owner only) |
 | Agent spends 10 tADA to an allowlisted seller | Works — preprod tx `87446ed8…` (block 5513279, fee 0.303462 ADA) |
@@ -295,6 +295,8 @@ transaction proofs in [`docs/runs/2026-12-10-preprod.md`](docs/runs/2026-12-10-p
 | Pocket Settings (pause) | Policy `9a0cf819e2c606b8634ba16468875d55205accf525beba7169e71c75`, token `73657474696e6773` ("settings"), address `addr_test1wzdqe7qeutrqdwrrfwskg6y8t42jqkkv75jmawn3d8n3cag2kjccl` |
 | Vault `smart_wallet` | Script hash `6093fd49c7aab3c705599c319399db09397aea4f9b9f27332b379572`, address `addr_test1wpsf8l2fc74t83c9txwrryuemvynj7h2f7de7fen9vme2ussxp2kk`, token `66616d696c792d7661756c74` ("family-vault") |
 | Vault config Settings | Policy `fa43f5225298983c7214505d428e8618f9e95df45e60960afd70d833`, token `73657474696e6773`, address `addr_test1wray8afz22vfs0rjz3g96s5wscv0n62a730xp9s2l4cdsvcut3tlu` |
+| Vault `smart_wallet` v2 (redeploy 2026-12-13) | Script hash `a9b6fc29fb66f9667ea034d0f07f93930a13f12d27a971c5efd8c0e1`, address `addr_test1wz5mdlpfldn0jen75q6dpurljwfs5yl395n6juw9alvvpcgmxpmwh`, token `66616d696c792d7661756c74` — same contract and same 3 spender scripts, but config 2-of-3 and allowlist [v4 pocket, deploy wallet]. 2-of-3 spend tx `591ebe1b…` (block 5524388); 1-of-3 spend rejected by script evaluation. The v1 vault above is untouched (10 ADA). Full proofs in `docs/runs/2026-12-13-vault-v2.md`; records in `off-chain/vault-v2.json` / `off-chain/vault-config-v2.json`. |
+| Vault config Settings v2 | Policy `ae6caa8d0f7e7d804924e8f6c28d4943ddbe9a3ffe70335336524215`, token `73657474696e6773`, address `addr_test1wzhxe25dpal8mqzfyn50ds5df9pam0568ll8qv6nxefyy9g5fmvvk` — members [deploy key, member2, member3], threshold 2 |
 | Deployed vault spenders (3 of 5) | `lovelace_spending_limit` `d513e1d36750f575ba27ba7628bdd73d5f0ab0e05582add3db64f46d`, `lovelace_spending_period_limit` `ba65eb220ed4b1385576422fb10666cfc807bd05154e8d799b2dbd8f`, `full_recipient_allow_list` `871f2730e145d4a6cf295ec1e250552a73278c742755d94294287d4e` |
 | Pocket validator `guardian_gate` v4 (redeploy 2026-12-12) | Script hash `31b13ce874829c361099be0befbb00aac12148bc6b947e8845aa2325`, address `addr_test1wqcmz08gwjpfcdssnxlqhmamqz4vzg2gh34egl5ggk4zxfg4g96gf` — the duplicate family-vote counting fix (each member counts at most once). The v3 script above is history; v4 pockets are fresh. Full proofs in `docs/runs/2026-12-12-preprod-redeploy.md`. |
 | Inheritance register (Day 4) | Address `addr_test1wz8ydgr2qtvasu9mesk89wn8gvw0hrzlr0a7yjqrqfuvqngr53au2`, launch tx `d72c58b0…`, heir `64448317…` (see `off-chain/inheritance.json`) |
@@ -426,11 +428,12 @@ one orphaned vault-config Settings UTxO holds 1.5 tADA at
   pocket recipient allowlist, by contrast, IS enforced on-chain
   since validator v3 (Day 4 scam shield) — the bullet that used to
   sit here is closed.
-- **Family vote is pocket-level, not vault-level.** The deployed
-  vault config is 1-of-1 (solo demo key); large spends can be
-  approved by 2-of-3 family members at the pocket, but the vault
-  itself has no 2-of-3 threshold. Owner and guardian are the same
-  deploy key in this demo.
+- **Family vote is pocket-level and vault-level.** The vault v2
+  redeploy (2026-12-13) runs a 2-of-3 config — 1-of-3 vault spend
+  rejected by script evaluation, 2-of-3 vault spend tx `591ebe1b…`
+  (see `docs/runs/2026-12-13-vault-v2.md`). The original v1 vault
+  stays 1-of-1 (solo demo key) with its 10 ADA untouched. Owner and
+  guardian are the same deploy key in this demo.
 - **Inheritance claim is admin-signed, not heir-signed.** The
   library's Settings auth is a single key, so the demo claim
   proposal is signed by the config admin key (the guardian's key).
@@ -455,17 +458,15 @@ one orphaned vault-config Settings UTxO holds 1.5 tADA at
   wrapper (`extension/`) reuses the web app UI, but there is no
   `window.cardano.kinguard` for other dApps yet, and in-popup wallet
   connect does not work — see `extension/README.md`.
-- **Vault allowlist does not include the v4 pocket address.** The
-  vault's `full_recipient_allow_list` was built with the v1 pocket
-  address and the deploy wallet, so a vault spend to a v4 pocket would
-  be rejected by the allowlist script. Vault-to-pocket top-ups need a
-  vault redeploy with the new pocket address in the allowlist (not
-  done in the 2026-12-12 redeploy; the vault itself is unchanged).
-  Pockets were funded directly from the deploy wallet instead.
-- **Deploy wallet after the 2026-12-12 redeploy** holds 9,784.59 tADA
-  (James topped it up with 10,000 tADA on 12 Dec; 220 ADA went to the
-  four v4 pockets, ~3.16 ADA in fees). The demo child pocket holds
-  100 ADA for the demo video.
+- **Vault allowlist includes the v4 pocket address since the v2
+  redeploy (2026-12-13).** Vault v2's `full_recipient_allow_list` is
+  [v4 pocket address, deploy wallet address]; a vault-to-v4-pocket
+  top-up is proven on chain (5 ADA, tx `591ebe1b…`). The original v1
+  vault still has the old allowlist (v1 pocket + deploy wallet).
+- **Deploy wallet after the 2026-12-13 vault v2 redeploy** holds
+  9,672.06 tADA (100 ADA went to the new vault v2, ~2.53 ADA in fees).
+  The demo child pocket holds 100 ADA for the demo video, plus a 5 ADA
+  datum-carrying top-up from vault v2 (tx `591ebe1b…`).
 
 ## References
 
@@ -504,6 +505,6 @@ cardano-init scaffold this project was generated from.
 - Inheritance-aware vault-config auth so the heir (not the admin key)
   can propose the claim; and switching the production vault config to
   a 30-day apply delay.
-- The vault's 2-of-2 co-sign is enforced on-chain when the config threshold
-  is 2; the solo demo runs the vault config at threshold 1 so one
-  person can run it end to end. (Family vote exists at the pocket level.)
+- The vault's 2-of-3 co-sign is proven on chain: vault v2 runs a
+  2-of-3 config (2026-12-13, tx `591ebe1b…`); the original v1 vault
+  still runs its solo-demo 1-of-1 config with 10 ADA untouched.
