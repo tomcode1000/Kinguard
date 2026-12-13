@@ -14,13 +14,13 @@
 - Preprod deploy: pocket `73df311d…`, vault `6093fd49…`, Settings policies in README.
 - 30 ADA guardian co-sign spend proven; vault 550 ADA over-limit and 5 ADA
   non-allowlisted attacks rejected on chain.
-- Frontend live against Preprod. Commit `d7ba884`.
+- Frontend live against Preprod. Commit `443e591`.
 
 ## Day 3 — 10 Dec 2026 (evening)
 
 - Grandma (tier 1) and agent (tier 2) pockets; child daily cap proven on chain
   (195/200, then 10 ADA rejected); freeze/refill/unfreeze; vault to grandma;
-  pause round 2. Commit `928af35`.
+  pause round 2. Commit `ae1ef1f`.
 
 ## Day 4 — 10 Dec 2026 (evening)
 
@@ -28,7 +28,7 @@
   scam shield, curfew, inheritance, growing caps, family vote 2-of-3.
 - Bug found: v2 validity range used slots, not POSIX ms; five v2 pockets
   (160 ADA) unspendable leftovers.
-- Tests: Aiken 71, off-chain 77, frontend 10. Commit `03cc052`.
+- Tests: Aiken 71, off-chain 77, frontend 10. Commit `177d103`.
 
 ## 11 Dec 2026
 
@@ -39,6 +39,6 @@
   twice. Consequence: deployed v3 script is stale; redeploy needs a top-up.
 - Figma design mirrored in the frontend: light theme by default with a dark
   switch, landing, connect, all app pages wired; AI slop removed.
-  Tests: frontend 47, total 294. Commit `bb2624c`.
+  Tests: frontend 47, total 294. Commit `6a9c6ce`.
 - Docs push to 100 commits: feature pages, architecture, threat model, this
   changelog, component splits, more tests.

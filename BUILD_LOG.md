@@ -360,15 +360,15 @@ fixed on the way (no test weakened):
   passed/failed near-randomly. The ledger converts the slot range
   to POSIX ms before the script sees it, and the Aiken tests passed
   because the harness passes raw slot numbers as bounds — the two
-  errors cancelled. Fixed in `9ce9eb5`: the validator reads the
+  errors cancelled. Fixed in `48c8c1c`: the validator reads the
   bound directly as ms; `system_start_ms` parameter removed.
   Regression test: a noon-next-day window. The five v2 pockets
   (160 ADA) are unspendable under the old script — testnet
   leftovers.
 - **Preprod Shelley slot clock.** Zero time is 1655769600000
   (2022-06-21), zero slot 86400, slot length 1s — not the
-  1654041600 systemStart the v2 code assumed. Fixed in `cf48e24`.
-- **Inheritance run fixes** (`47c0fdc`, `d86dd1e`): the register
+  1654041600 systemStart the v2 code assumed. Fixed in `bb5ba86`.
+- **Inheritance run fixes** (`6f92204`, `89317b5`): the register
   needs 2,000,000 lovelace min-UTxO (the library's 1,500,000
   default is below the 1,611,940 the pending-proposal datum needs);
   `mintParts` registers only the deployed three spender scripts
@@ -397,32 +397,32 @@ wallet 9,394.831243 tADA, v1 pockets 120 ADA (leftover), v2 pockets
 ## 2026-12-11 — pitch, submission checklist, more tests (many small commits)
 
 James asked for more commits so the repo looks solid. Seven small,
-real commits, each pushed as it landed (HEAD `03cc052` → see below):
+real commits, each pushed as it landed (HEAD `177d103` → see below):
 
-- `c38a835` docs: add the pitch (`docs/pitch.md`, 89 lines) — problem,
+- `5efef43` docs: add the pitch (`docs/pitch.md`, 89 lines) — problem,
   product, Preprod proof table with tx hashes, business case, honest
   gaps. All tx hashes and test counts checked against README.md and
   `docs/runs/2026-12-10-preprod.md` before committing; no claim
   invented. Team name/email left as `[TEAM NAME]` / `[EMAIL]`
   placeholders — James submitted the kickoff form himself and did
   not state them.
-- `c79fcfe` docs: add the pitch as HTML (`docs/pitch.html`, printable
+- `95ac285` docs: add the pitch as HTML (`docs/pitch.html`, printable
   A4, one section per page) — same content as the pitch.
-- `c91e78a` docs: add the pitch PDF (`docs/pitch.pdf`, 6 pages,
+- `51b552a` docs: add the pitch PDF (`docs/pitch.pdf`, 6 pages,
   generated from the HTML) — the file to upload if the team is not
   shortlisted (PDF pitch due 15 Dec 18:00 UTC).
-- `b54ddc3` docs: submission checklist (`docs/SUBMISSION.md`) — every
+- `70becee` docs: submission checklist (`docs/SUBMISSION.md`) — every
   submission item with its current status, final-commit SHA as a
   placeholder to update on 13 Dec, Dec 14 pre-screen, Dec 15
   presentations / PDF fallback, and the rules not to break (no
   history rewrite, no AI-reviewer instructions, no secrets).
-- `88201b8` test(frontend): Day 4 controls now covered — stubbed
+- `dd5094f` test(frontend): Day 4 controls now covered — stubbed
   off-chain contract (child + agent pocket) and a fake Eternl
   wallet, then assert the panic-freeze button and 07:00–21:00
   curfew in the child view, Mon–Fri curfew and Pay bill in the
   agent view, cap-raise / add-recipient / 2-of-3 family vote /
   inheritance in the guardian view. Frontend tests 10 → 13.
-- `5c1fae3` test(off-chain): Day 4 boundary tests — agent curfew
+- `dd76152` test(off-chain): Day 4 boundary tests — agent curfew
   is weekday-only (Sunday rejects, Monday 00:00 accepts) and
   applying a cap raise 1 minute after the request rejects
   ("Cap raise applies after", delay is 10 min in the demo).
@@ -432,14 +432,14 @@ real commits, each pushed as it landed (HEAD `03cc052` → see below):
   counts, proof table and Frontend section; fixed a stale comment
   in `off-chain/src/guardian.ts` that still called the validator
   "v2" (it is v3 since Day 4).
-- `20dbce7` docs: pitch removed from the repo at James's request
+- `5010fe1` docs: pitch removed from the repo at James's request
   ("I hope the pitch isn't committed") — `docs/pitch.md`,
   `docs/pitch.html`, `docs/pitch.pdf` deleted from GitHub. Copies
   kept locally only, in `~/workspace/kinguard-pitch/` — the PDF
   there is the file to upload separately by 15 Dec 18:00 UTC if
   the team is not shortlisted, not a repo file.
   `docs/SUBMISSION.md` corrected to match (it still pointed at
-  `docs/pitch.pdf` and listed the old HEAD `c91e78a`).
+  `docs/pitch.pdf` and listed the old HEAD `51b552a`).
 
 Tooling note: a restart had wiped `just` and `aiken` from this
 session. Reinstalled `just` 1.38.0 (official musl tarball, copied
@@ -461,7 +461,7 @@ Goal from James: "Load 100 test and push it. Stress test and check and
 correct any bug." Result: **+125 tests** (Aiken 71 → 111, off-chain
 79 → 136 passed + 1 skipped, frontend 13 → 41), each suite run 3+
 times with identical results, no flakiness. Commits, each pushed:
-`6a09503` (Aiken + fix), `98fd970` (off-chain), `14b557f` (frontend).
+`84a7231` (Aiken + fix), `1945665` (off-chain), `2f8ac08` (frontend).
 
 - Aiken (+40): daily cap 200 exactly / 200+1, stranger-only small
   spend, family-vote combinations, unknown-tier curfew behaviour,

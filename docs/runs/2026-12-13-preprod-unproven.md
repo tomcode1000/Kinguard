@@ -7,7 +7,7 @@ honestly be proven before the 18:00 UTC submission deadline and says
 plainly what cannot.
 
 Starting state (verified via Koios Preprod, 2026-12-13 ~12:46 UTC):
-- Repo HEAD `a777562`, 121 commits, clean tree.
+- Repo HEAD `7d254b4`, 121 commits, clean tree.
 - Deploy wallet `addr_test1qpx4a4h33ph3xfapnyn0qgqvdlfugku28uaxfczftde0ee8sxree33n56hh78gntuvn47cfzzg9n27pzy8f2xek622nspa90nv`: **9,784.589051 tADA**.
 - Pocket validator v4: script `31b13ce874829c361099be0befbb00aac12148bc6b947e8845aa2325`,
   address `addr_test1wqcmz08gwjpfcdssnxlqhmamqz4vzg2gh34egl5ggk4zxfg4g96gf`,
