@@ -193,7 +193,7 @@ fetched through the same calls the app uses (`ProtocolSettings.read()` +
 pocket 75 ADA with 155 ADA left today, vault 592 ADA. Only a tier-0
 child pocket exists on chain, so the grandma and agent views correctly
 show "No pocket yet." Connecting a real browser wallet was not exercised
-on this VM (no browser wallet installed); view rendering and the
+on this machine (no browser wallet installed); view rendering and the
 large-spend gate are covered by the Vitest render tests instead.
 
 - **Guardian:** create pockets, set caps, refill, freeze/unfreeze, global
@@ -219,7 +219,7 @@ smoke test plus the off-chain guardian integration test against it, and tears
 it down. `just -f devnet/Justfile dev` starts a persistent devnet that
 off-chain components connect to automatically (via `.env`).
 
-Note: on this VM, Yaci DevKit's Java downloader cannot fetch its components
+Note: locally, Yaci DevKit's Java downloader cannot fetch its components
 through the egress proxy (SSL error); `cardano-node` 11.0.1, `yaci-store`
 2.0.7, `ogmios` 7.0.0 and `yano` 0.1.0-pre17 were downloaded with curl into
 `/root/.yaci-cli/` instead. See `BUILD_LOG.md`.
@@ -445,7 +445,7 @@ one orphaned vault-config Settings UTxO holds 1.5 tADA at
 - **Scam-shield success after 24h is Aiken-proven only.** The
   rejection before 24h is proven on chain (Day 4); the spend after
   the delay was not waited out on preprod.
-- **Devnet end-to-end test has not run on this VM** (Yaci DevKit
+- **Devnet end-to-end test has not run locally** (Yaci DevKit
   blocked — see `BUILD_LOG.md`). Evidence is Aiken checks +
   off-chain unit tests + the written integration test, not a live
   devnet run. The preprod deploy (see above) is the live end-to-end
