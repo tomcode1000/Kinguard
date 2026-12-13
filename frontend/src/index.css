@@ -290,6 +290,7 @@ html[data-theme="dark"] .kg-hero h1 .kg-accent { text-shadow: 0 0 24px rgba(57, 
   box-shadow: var(--shadow);
   padding: 16px;
   margin-bottom: 12px;
+  color: var(--text);
 }
 .kg-card h2 { margin: 0 0 12px; font-size: 18px; }
 .kg-card h3 { margin: 4px 0; font-size: 15px; }
